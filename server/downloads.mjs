@@ -78,7 +78,7 @@ export class DownloadManager {
       album: j.album || '', cover: j.cover || null, duration: j.duration || 0,
       status: j.status, progress: Math.max(0, Math.min(1, Number(j.progress) || 0)), error: j.error || '',
       createdAt: j.createdAt, startedAt: j.startedAt || null, finishedAt: j.finishedAt || null,
-      file: j.file || null, trackId: j.trackId || null, playlist: !!j.playlist, via: j.via || '',
+      file: j.file || null, trackId: j.trackId || null, playlist: !!j.playlist, via: j.via || '', warning: j.warning || '', trackIds: Array.isArray(j.trackIds) ? j.trackIds : [],
     };
   }
 
@@ -282,7 +282,10 @@ export class DownloadManager {
     ];
     if (!playlist) args.push('--no-playlist');
     args.push(job.url);
-    await this.runYtDlpJob(job, args);
+    // If some playlist entries are unavailable, yt-dlp exits non-zero but still downloaded the rest.
+    // Keep the successful files and create the playlist instead of losing the whole result.
+    let ytdlpError = null;
+    try { await this.runYtDlpJob(job, args); } catch (e) { ytdlpError = e; }
     // определяем итоговые файлы: yt-dlp пишет путь каждого трека в outFile (для плейлиста — все строки)
     let files = [];
     try {
@@ -295,7 +298,7 @@ export class DownloadManager {
       const fb = findNewestAudio(root, job.startedAt - 5000);
       if (fb) files = [fb];
     }
-    if (!files.length) throw new Error('yt-dlp завершился, но файл не найден');
+    if (!files.length) throw ytdlpError || new Error('yt-dlp завершился, но файл не найден');
     // каждый скачанный трек получает источник youtube и попадает в библиотеку
     const trackIds = [];
     for (const f of files) {
@@ -319,6 +322,7 @@ export class DownloadManager {
       job.playlistId = target.id;
       job.playlistName = target.name;
       job.title = 'Плейлист: ' + target.name;
+      if (ytdlpError) job.warning = 'Загружено треков: ' + trackIds.length + '. Не все треки плейлиста удалось скачать: ' + String(ytdlpError.message || ytdlpError).slice(-400);
     }
   }
 

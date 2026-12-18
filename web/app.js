@@ -6268,13 +6268,20 @@ async function handleAction(action, el, ev) {
     case 'remove-from-playlist': await removeFromPlaylist(id, el.dataset.track); break;
     case 'rename-playlist': {
       const pl = (S.library.playlists || []).find((p) => p.id === id); if (!pl) break;
-      if (IS_ANDROID) { const nn = prompt('Название плейлиста', pl.name); if (nn && nn.trim()) { pl.name = nn.trim(); localStorage.setItem('om_manifest', JSON.stringify(S.android.manifest)); renderAll(); } break; }
       S.modal = { type: 'rename-playlist', id };
-      openModal(`<h3>Переименовать плейлист</h3><input class="input" id="renamePlaylistName" value="${esc(pl.name)}" maxlength="80"><div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Отмена</button><button class="primary-btn small-btn" data-action="rename-playlist-submit" data-id="${esc(id)}" type="button">Сохранить</button></div>`);
+      openModal(`<h3>${icon('edit', 18)} Переименовать плейлист</h3><div class="field"><label for="renamePlaylistName">Название плейлиста</label><input class="input" id="renamePlaylistName" value="${esc(pl.name)}" maxlength="80" autocomplete="off"></div><div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Отмена</button><button class="primary-btn small-btn" data-action="rename-playlist-submit" data-id="${esc(id)}" type="button">Сохранить</button></div>`);
+      setTimeout(() => { const inp = document.getElementById('renamePlaylistName'); if (inp) { inp.focus(); try { inp.select(); } catch { /* ignore */ } } }, 60);
       break;
     }
     case 'rename-playlist-submit': {
       const name = $('#renamePlaylistName')?.value.trim(); if (!name) break;
+      if (IS_ANDROID) {
+        const m = S.android.manifest;
+        const pl = (m && m.playlists || []).find((p) => p.id === id) || (S.library.playlists || []).find((p) => p.id === id);
+        if (pl) pl.name = name;
+        if (m) { S.library.playlists = m.playlists || []; try { localStorage.setItem('om_manifest', JSON.stringify(m)); } catch { /* ignore */ } }
+        closeModal(); renderAll(); toast('Плейлист переименован', 'ok'); break;
+      }
       try { await api(`/api/playlists/${id}`, { method: 'PATCH', body: { name } }); closeModal(); await refreshLibrary(); toast('Плейлист переименован', 'ok'); } catch (e) { toast(e.message, 'error'); }
       break;
     }
