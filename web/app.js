@@ -3498,6 +3498,7 @@ function loadCurrent(autoPlay = true) {
   if (!t) { if (S.lyrics.open) closeModal(); P.currentId = null; listenSwitch(''); revokeAndroidBlob(); audio.dataset.src = ''; audio.removeAttribute('src'); audio.load(); updatePlayerUI(); return; }
   if (S.lyrics.open && S.lyrics.trackId !== t.id) closeModal();
   P.currentId = t.id;
+  if (IS_ANDROID) androidLastGood = { id: t.id, time: 0 };
   saveLastPlayedTrack(t);
   if (t.wave && S.wave.active && t.waveSession === S.wave.sessionId) {
     const p = S.wave.play;
@@ -5803,6 +5804,7 @@ function updateSyncProgressUI() {
 /** Автолечение: трек не читается/не найден — перекачиваем его с компьютера и пробуем снова. */
 let repairInFlight = null;
 let androidBlobUrl = null, androidBlobFor = null, androidBlobInFlight = null;
+let androidLastGood = { id: '', time: 0 };
 function revokeAndroidBlob() {
   if (androidBlobUrl) { try { URL.revokeObjectURL(androidBlobUrl); } catch { /* ignore */ } }
   androidBlobUrl = null; androidBlobFor = null;
@@ -5823,8 +5825,11 @@ async function androidBlobFallback(id) {
     // If this is recovery of a track that was already playing, continue from the same second.
     // On first load (no matching src yet) we start from the beginning and autoplay.
     const sameSrc = audio.dataset.src === trackSrc(t) && !!audio.getAttribute('src');
-    const resumeAt = sameSrc ? Math.max(0, Number(audio.currentTime) || 0) : 0;
-    const resumePlay = sameSrc ? !!P.playing : true;
+    const remembered = (androidLastGood && androidLastGood.id === id) ? Math.max(0, Number(androidLastGood.time) || 0) : 0;
+    const resumeAt = sameSrc ? remembered : 0;
+    // Error/pause events may already have flipped P.playing to false and reset currentTime to 0.
+    // Recovery must always continue playing from the position remembered before the failure.
+    const resumePlay = true;
     if (androidBlobUrl) { try { URL.revokeObjectURL(androidBlobUrl); } catch { /* ignore */ } }
     const ext = String(t.ext || '').toLowerCase();
     androidBlobUrl = URL.createObjectURL(new Blob([buf], { type: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
@@ -6730,6 +6735,7 @@ function bindEvents() {
   audio.addEventListener('loadedmetadata', applyTrimStartBoundary);
   audio.addEventListener('play', applyTrimStartBoundary);
   audio.addEventListener('timeupdate', enforceTrimEnd);
+  audio.addEventListener('timeupdate', () => { if (IS_ANDROID && P.currentId && !audio.paused && !audio.error && Number.isFinite(audio.currentTime)) { androidLastGood = { id: P.currentId, time: audio.currentTime }; } });
   audio.addEventListener('ended', onEnded);
   audio.addEventListener('seeked', () => { if (IS_ANDROID) scheduleAndroidMediaUpdate(); });
   audio.addEventListener('error', () => {
