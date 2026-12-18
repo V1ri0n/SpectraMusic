@@ -1277,3 +1277,19 @@ body.karaoke-on #view .stage > *:not(.stage-eq):not(.stage-vignette) { visibilit
   .home-sound-row .home-sleep-btn { padding-left: 8px; padding-right: 8px; gap: 4px; }
   .home-sound-row .home-sleep-btn span { white-space: nowrap; }
 }
+
+/* Уведомление о новой версии из GitHub Releases. */
+.update-notice { display: flex; align-items: center; gap: 10px; margin: 10px 26px 0; padding: 9px 12px; border-radius: 15px; background: var(--c-surface-grad, #171717); color: var(--c-ink, #fff); border: 1px solid rgba(128, 128, 128, 0.22); box-shadow: var(--c-out-sm, 0 8px 24px rgba(0, 0, 0, 0.25)); }
+.update-notice.hidden { display: none; }
+.un-ico { flex: none; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; color: var(--c-accent, #e7b900); }
+.un-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.un-text b { font-size: 13px; font-weight: 700; }
+.un-text small { font-size: 11px; opacity: 0.65; }
+.update-notice .primary-btn { flex: none; }
+.update-notice .icon-btn { flex: none; }
+.update-panel { margin-bottom: 22px; }
+@media (max-width: 700px) {
+  .update-notice { margin: 8px 12px 0; padding: 8px 9px; gap: 7px; border-radius: 13px; flex-wrap: wrap; }
+  .update-notice .un-text { flex-basis: calc(100% - 80px); }
+  .update-notice .primary-btn { margin-left: 33px; }
+}

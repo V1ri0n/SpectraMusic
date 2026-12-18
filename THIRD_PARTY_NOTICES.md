@@ -7,7 +7,7 @@
 
 ## Звук
 
-- `web/rain.mp3` — синтезированный шум дождя, созданный специально для Spectra Music; распространяется под лицензией MIT вместе с проектом.
+- `web/rain.mp3` — «Rain (loopable)» (файл 3.mp3), автор Ylmir, OpenGameArt.org: https://opengameart.org/content/rain-loopable. Лицензия CC0 1.0 Universal (public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/. Атрибуция не требуется, но указана из уважения к автору.
 
 ## JavaScript-библиотеки
 

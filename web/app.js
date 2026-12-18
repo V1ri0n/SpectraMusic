@@ -2689,6 +2689,7 @@ function viewSettingsDesktop() {
   }
   const scanLine = st.scanning ? `<div class="scan-line" id="scanLine"><span class="spinner"></span> Идёт сканирование…</div>` : `<div class="scan-line" id="scanLine">${st.lastScanAt ? 'Последнее сканирование: ' + esc(fmtDate(st.lastScanAt)) : ''}</div>`;
   return `<div class="page-head"><div class="ph-text"><div class="kicker">Всё под контролем</div><h1>Настройки</h1><div class="page-sub">Папки с музыкой, аккаунт Яндекс Музыки, синхронизация</div></div></div>
+  ${updatePanelHtml()}
   ${eqDebugPanelHtml()}
   <div class="settings-grid">
     ${styleSettingPanelHtml()}
@@ -2716,6 +2717,7 @@ function viewSettingsAndroid() {
   const A = S.android;
   const st = { version: '1.0.0' };
   return `<div class="page-head"><div class="ph-text"><div class="kicker">Настройки</div><h1>Spectra Music на телефоне</h1><div class="page-sub">${S.library.tracks.length} ${plural(S.library.tracks.length, 'трек', 'трека', 'треков')} доступно офлайн</div></div></div>
+  ${updatePanelHtml()}
   ${eqDebugPanelHtml()}
   <div class="settings-grid">
     ${styleSettingPanelHtml()}
@@ -3249,6 +3251,115 @@ function rainPanelHtml() {
     <div class="hint" style="margin-top:2px">Громкости независимые: музыка и эмбиент регулируются отдельно. Эмбиент играет на репите вместе с музыкой; по умолчанию — обычный дождь.</div>
     <div class="row" style="margin-top:10px;align-items:center"><button class="${on ? 'primary-btn' : 'ghost-btn'} small-btn" data-action="rain-toggle" type="button">${icon('rain', 16)}${on ? 'Выключить эмбиент' : 'Включить эмбиент'}</button><button class="ghost-btn small-btn" data-action="ambient-menu" type="button" title="Выбрать эмбиент">${icon('music', 16)}<span style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cur)}</span></button></div>
   </div>`;
+}
+
+const GITHUB_RELEASE_REPO = 'V1ri0n/SpectraMusic';
+function getUpdateState() {
+  if (!S.updateCheck) {
+    let checkedAt = 0;
+    try { checkedAt = Number(localStorage.getItem('om_update_check_at') || 0) || 0; } catch { /* ignore */ }
+    S.updateCheck = { checkedAt, latest: null, error: '', checking: false };
+  }
+  return S.updateCheck;
+}
+function getAppVersion() {
+  if (IS_ANDROID) { try { return String(NATIVE.getVersion ? NATIVE.getVersion() : '').replace(/^v/, ''); } catch { /* ignore */ } }
+  return String((S.state && S.state.version) || '').replace(/^v/, '');
+}
+function parseAppVersion(v) { const m = String(v || '').replace(/^v/, '').match(/^(\d+)\.(\d+)\.(\d+)/); return m ? [+m[1], +m[2], +m[3]] : null; }
+function isNewerAppVersion(a, b) {
+  const x = parseAppVersion(a), y = parseAppVersion(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+function updateAsset(suffix) {
+  const latest = getUpdateState().latest;
+  if (!latest || !Array.isArray(latest.assets)) return null;
+  const want = String(suffix || '').toLowerCase();
+  return latest.assets.find((a) => String(a.name || '').toLowerCase().endsWith(want)) || null;
+}
+function updateDownloadUrl() {
+  const a = updateAsset(IS_ANDROID ? '.apk' : '.zip');
+  return a ? a.url : ((getUpdateState().latest && getUpdateState().latest.url) || ('https://github.com/' + GITHUB_RELEASE_REPO + '/releases/latest'));
+}
+function updateHasNew() {
+  const st = getUpdateState(), cur = getAppVersion();
+  return !!(st.latest && cur && isNewerAppVersion(st.latest.version, cur));
+}
+async function checkForUpdates(force = false) {
+  const st = getUpdateState();
+  const now = Date.now();
+  if (!force && now - st.checkedAt < 6 * 60 * 60 * 1000) { renderUpdateNotice(); return; }
+  if (st.checking) return;
+  st.checking = true; st.error = '';
+  if (S.view === 'settings') renderView();
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => { try { ctrl.abort(); } catch { /* ignore */ } }, 8000);
+  try {
+    const r = await fetch('https://api.github.com/repos/' + GITHUB_RELEASE_REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: ctrl.signal });
+    if (!r.ok) throw new Error('GitHub: HTTP ' + r.status);
+    const j = await r.json();
+    const assets = (Array.isArray(j.assets) ? j.assets : []).map((a) => ({ name: String(a.name || ''), url: String(a.browser_download_url || ''), size: Number(a.size) || 0, digest: String(a.digest || '') }));
+    st.latest = { version: String(j.tag_name || '').replace(/^v/, ''), tag: String(j.tag_name || ''), name: String(j.name || j.tag_name || ''), url: String(j.html_url || ''), publishedAt: String(j.published_at || ''), assets };
+    st.checkedAt = Date.now();
+    try { localStorage.setItem('om_update_check_at', String(st.checkedAt)); } catch { /* ignore */ }
+    st.error = '';
+  } catch (e) {
+    st.error = String(e && e.message ? e.message : e);
+  } finally {
+    clearTimeout(timeout);
+    st.checking = false;
+    renderUpdateNotice();
+    if (S.view === 'settings') renderView();
+  }
+}
+function renderUpdateNotice() {
+  const el = document.getElementById('updateNotice');
+  if (!el) return;
+  const st = getUpdateState();
+  const cur = getAppVersion();
+  const latest = st.latest;
+  let dismissed = '';
+  try { dismissed = localStorage.getItem('om_update_dismissed') || ''; } catch { /* ignore */ }
+  const has = !!(latest && cur && isNewerAppVersion(latest.version, cur) && dismissed !== latest.version);
+  if (!has) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const action = IS_ANDROID
+    ? `<button class="primary-btn small-btn" data-action="android-github-update" type="button">${icon('download', 15)}Установить</button>`
+    : `<button class="primary-btn small-btn" data-action="open-url" data-url="${esc(updateDownloadUrl())}" type="button">${icon('download', 15)}Скачать</button>`;
+  el.innerHTML = `<span class="un-ico">${icon('download', 18)}</span><span class="un-text"><b>Доступно обновление ${esc(latest.version)}</b><small>у тебя ${esc(cur)}</small></span>${action}<button class="icon-btn small" data-action="update-dismiss" data-version="${esc(latest.version)}" type="button" aria-label="Скрыть уведомление">${icon('x', 15)}</button>`;
+  el.classList.remove('hidden');
+}
+function updatePanelHtml() {
+  const st = getUpdateState(), cur = getAppVersion() || '—', latest = st.latest;
+  const has = updateHasNew();
+  let stateText = st.checking ? 'Проверяем обновления…' : st.error ? ('Не удалось проверить: ' + st.error) : has ? ('Доступна новая версия ' + latest.version) : latest ? ('У тебя последняя версия — ' + cur) : 'Проверим наличие новой версии на GitHub.';
+  let btn = '';
+  if (has) btn = IS_ANDROID ? `<button class="primary-btn small-btn" data-action="android-github-update" type="button">${icon('download', 16)}Установить ${esc(latest.version)}</button>` : `<button class="primary-btn small-btn" data-action="open-url" data-url="${esc(updateDownloadUrl())}" type="button">${icon('download', 16)}Скачать ${esc(latest.version)}</button>`;
+  return `<div class="panel update-panel"><h2>${icon('download', 19)} Обновления</h2>
+    <div class="hint" style="margin-top:0">Текущая версия: <b>${esc(cur)}</b>. ${has ? 'Новая версия опубликована на GitHub.' : 'Проверяем последний релиз на GitHub.'}</div>
+    <div class="status-line" style="margin-top:8px">${st.checking ? '<span class="spinner"></span>' : has ? icon('download', 16) : st.error ? icon('info', 16) : icon('check', 16)}<span class="${has ? '' : st.error ? 'muted' : 'ok'}">${esc(stateText)}</span></div>
+    <div class="row" style="margin-top:10px"><button class="ghost-btn small-btn" data-action="update-check" type="button" ${st.checking ? 'disabled' : ''}>${icon('sync', 15)}Проверить обновления</button>${btn}</div>
+  </div>`;
+}
+function downloadGithubUpdate() {
+  if (!IS_ANDROID) { return; }
+  const latest = getUpdateState().latest;
+  const a = updateAsset('.apk');
+  if (!latest || !a || !NATIVE || typeof NATIVE.installUpdate !== 'function') { toast('В релизе нет APK для установки — открою страницу релиза'); try { if (latest && NATIVE && NATIVE.openExternal) NATIVE.openExternal(latest.url); } catch { /* ignore */ } return; }
+  S.android.update = { status: 'downloading', progress: 0, error: '' };
+  renderUpdateNotice();
+  if (S.view === 'settings' || S.view === 'sync') renderView();
+  try {
+    const sha = String(a.digest || '').replace(/^sha256:/i, '');
+    const ok = NATIVE.installUpdate(a.url, '', sha);
+    if (!ok) throw new Error('Не удалось запустить загрузку');
+  } catch (e) {
+    S.android.update = { status: 'error', progress: 0, error: String(e && e.message ? e.message : 'ошибка') };
+    renderUpdateNotice();
+    if (S.view === 'settings' || S.view === 'sync') renderView();
+    toast('Не удалось запустить обновление', 'error');
+  }
 }
 
 function getQueueTracks() { return P.queue.map(trackById).filter(Boolean); }
@@ -5381,6 +5492,7 @@ async function refreshState(opts = {}) {
     const st = await api('/api/state');
     const wasScanning = S.state?.scanning;
     S.state = st;
+    renderUpdateNotice();
     if (st.pinSet !== undefined) { /* noop */ }
     const active = st.downloads?.active || 0;
     renderNav(); renderSideSync(); renderTopbar();
@@ -5700,6 +5812,7 @@ window.__omNative = {
     S.android.update = { status: ev.status || '', progress: Number(ev.progress) || 0, error: ev.error || '' };
     if (ev.status === 'error') { logAndroidError('update', ev.error || 'ошибка обновления APK', { status: ev.status }); toast('Не удалось обновить приложение: ' + (ev.error || 'ошибка'), 'error'); }
     if (S.view === 'sync' && (ev.status !== prev.status || pctNew !== pctOld)) renderView();
+    if (IS_ANDROID) { try { renderUpdateNotice(); } catch { /* ignore */ } if (S.view === 'settings' && (ev.status !== prev.status || pctNew !== pctOld)) renderView(); }
   },
 };
 
@@ -6346,6 +6459,9 @@ async function handleAction(action, el, ev) {
     case 'discover': discoverAndroid(); break;
     case 'android-update': downloadApkUpdate(); break;
     case 'check-apk-update': refreshAndroidApkInfo(); break;
+    case 'update-check': await checkForUpdates(true); break;
+    case 'update-dismiss': try { localStorage.setItem('om_update_dismissed', el.dataset.version || ''); } catch { /* ignore */ } renderUpdateNotice(); break;
+    case 'android-github-update': downloadGithubUpdate(); break;
     case 'use-server': { S.android.serverUrl = el.dataset.url; localStorage.setItem('om_server', S.android.serverUrl); const inp = $('#serverUrlInput'); if (inp) inp.value = S.android.serverUrl; toast('Выбран сервер: ' + el.dataset.url); refreshAndroidApkInfo(); break; }
     case 'open-server': { if (NATIVE && S.android.serverUrl) NATIVE.openExternal(S.android.serverUrl); break; }
     case 'start-sync': await startSync(); break;
@@ -6662,6 +6778,7 @@ let stateTimer = null;
 function pollStateSoon() { clearTimeout(stateTimer); stateTimer = setTimeout(() => refreshState(), 800); }
 
 function startDesktopTimers() {
+  setInterval(() => { if (!document.hidden) checkForUpdates(false); }, 6 * 60 * 60 * 1000);
   setInterval(() => { if (!document.hidden) refreshState(); }, 5000);
   setInterval(() => { if (!document.hidden) pollDownloads(); }, 1100);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshState(); pollDownloads(); } });
@@ -6684,6 +6801,7 @@ async function initDesktop() {
   try { await refreshGame(); } catch { /* ignore */ }
   renderAll();
   startDesktopTimers();
+  setTimeout(() => checkForUpdates(false), 1200);
   if (S.rain.enabled) startRain();
 }
 
@@ -6712,6 +6830,7 @@ S.view = 'home';
       setTimeout(() => { startSync({ auto: true }); }, 1200);
     }
   } catch { /* ignore */ }
+  setTimeout(() => checkForUpdates(false), 1200);
   if (S.rain.enabled) startRain();
 }
 
