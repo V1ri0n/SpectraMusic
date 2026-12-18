@@ -1,0 +1,68 @@
+/* Generated from wave.css clay rules for clay-dark. */
+/* ---------- светлая тема «Тёплый рельеф» ---------- */
+html[data-style="clay-dark"] .wave-hero {
+  background:
+    radial-gradient(85% 130% at 100% 0%, rgba(255, 222, 64, 0.420), transparent 62%),
+    var(--c-surface-grad);
+  border: 1px solid rgba(255, 240, 224, 0.200); color: var(--c-ink); box-shadow: var(--c-out);
+}
+html[data-style="clay-dark"] .wave-bgmark { color: var(--c-accent); opacity: 0.12; }
+html[data-style="clay-dark"] .wave-big-ico {
+  background: var(--c-raised-grad); color: var(--c-accent); border: 1px solid rgba(255, 240, 224, 0.200); box-shadow: var(--c-out-sm);
+}
+html[data-style="clay-dark"] .wave-hero-idle h2,
+html[data-style="clay-dark"] .wave-now-title { color: var(--c-ink); }
+html[data-style="clay-dark"] .wave-lead,
+html[data-style="clay-dark"] .wave-now-artist { color: var(--c-muted); }
+html[data-style="clay-dark"] .wave-hint { color: var(--c-dim); }
+html[data-style="clay-dark"] .wave-now-kicker { color: var(--c-accent-deep); }
+html[data-style="clay-dark"] .wave-cover.cover {
+  background: #22201d; color: var(--c-dim); border: 1px solid rgba(255, 240, 224, 0.200);
+  box-shadow: 14px 18px 34px rgba(0, 0, 0, 0.558), -10px -10px 24px rgba(255, 240, 224, 0.140);
+}
+html[data-style="clay-dark"] .wave-react {
+  background: var(--c-raised-grad); border: 1px solid rgba(255, 240, 224, 0.200); color: #cac7c3; box-shadow: var(--c-out-xs);
+}
+html[data-style="clay-dark"] .wave-react:hover { background: linear-gradient(145deg, #36322e, #2b2825); color: var(--c-ink); }
+html[data-style="clay-dark"] .wave-react.on { background: #292723; border-color: rgba(255, 200, 41, 0.300); color: var(--c-accent-deep); box-shadow: var(--c-in-sm); }
+html[data-style="clay-dark"] .wave-react.on .ic { color: var(--c-accent); fill: var(--c-accent); }
+html[data-style="clay-dark"] .wave-react-no.on { background: #292723; border-color: rgba(255, 200, 41, 0.300); color: var(--c-accent-deep); }
+html[data-style="clay-dark"] .wave-react-no.on .ic { fill: none; color: var(--c-accent-deep); }
+html[data-style="clay-dark"] .wave-row { color: var(--c-ink); }
+html[data-style="clay-dark"] .wave-row:hover { background: var(--c-raised-grad); box-shadow: var(--c-out-xs); }
+html[data-style="clay-dark"] .wave-row.playing { background: #292723; border-color: rgba(255, 200, 41, 0.240); box-shadow: var(--c-in-sm); }
+html[data-style="clay-dark"] .wave-row.playing .wave-row-text b { color: var(--c-accent-deep); }
+html[data-style="clay-dark"] .wave-row-num,
+html[data-style="clay-dark"] .wave-row-text small,
+html[data-style="clay-dark"] .wave-row-dur,
+html[data-style="clay-dark"] .wave-list-count,
+html[data-style="clay-dark"] .wave-status { color: var(--c-muted); }
+html[data-style="clay-dark"] .wave-row.playing .wave-row-num,
+html[data-style="clay-dark"] .wave-status .ic,
+html[data-style="clay-dark"] .wave-row-marks { color: var(--c-accent); }
+html[data-style="clay-dark"] .wave-row-cover.cover { background: #22201d; box-shadow: 2px 3px 7px rgba(0, 0, 0, 0.465), -2px -2px 5px rgba(255, 240, 224, 0.140); }
+html[data-style="clay-dark"] .wave-list-head h2 { color: var(--c-ink); }
+html[data-style="clay-dark"] .wave-row-marks .wave-dislike { color: var(--c-muted); }
+html[data-style="clay-dark"] .wave-err { color: var(--c-danger); }
+html[data-style="clay-dark"] .phone-login-head h3 { color: var(--c-ink); }
+html[data-style="clay-dark"] .phone-login-lead,
+html[data-style="clay-dark"] .phone-login-status { color: var(--c-muted); }
+html[data-style="clay-dark"] .phone-login-code { background: #292723; border: 1px solid rgba(255, 240, 224, 0.180); box-shadow: var(--c-in-sm); }
+html[data-style="clay-dark"] .phone-login-code .code-big { color: var(--c-accent-deep); }
+html[data-style="clay-dark"] .wave-dl-section { background: var(--c-raised-grad); border-color: rgba(255, 240, 224, 0.200); box-shadow: var(--c-out-sm); }
+html[data-style="clay-dark"] .wave-dl-head h2 { color: var(--c-ink); }
+html[data-style="clay-dark"] .wave-dl-head h2 .ic,
+html[data-style="clay-dark"] .wave-dl-ok { color: var(--c-accent-deep); }
+html[data-style="clay-dark"] .wave-dl-hint,
+html[data-style="clay-dark"] .wave-dl-sum,
+html[data-style="clay-dark"] .wave-dl-text small { color: var(--c-muted); }
+html[data-style="clay-dark"] .wave-dl-text b { color: var(--c-ink); }
+html[data-style="clay-dark"] .wave-dl-bar { background: #23211e; }
+html[data-style="clay-dark"] .wave-dl-bar > span { background: var(--c-accent-deep); }
+html[data-style="clay-dark"] .wave-dl-item.error .wave-dl-text small { color: #cc7c7c; }
+html[data-style="clay-dark"] .yx-link { color: var(--c-accent-deep); }
+html[data-style="clay-dark"] .yx-likes-icon { background: linear-gradient(145deg, #f1e7c4, #e3d5a9); color: var(--c-accent-deep); box-shadow: var(--c-in-sm); }
+html[data-style="clay-dark"] .yx-likes-info h2,
+html[data-style="clay-dark"] .yx-sim-artist { color: var(--c-ink); }
+html[data-style="clay-dark"] .yx-lyrics-stats, html[data-style="clay-dark"] .yx-lyrics-current { color: var(--c-muted); }
+html[data-style="clay-dark"] .yx-import-summary { color: var(--c-muted); background: var(--c-raised-grad); box-shadow: var(--c-out-xs); border-color: rgba(255, 240, 224, 0.180); }

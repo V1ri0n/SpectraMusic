@@ -1,0 +1,257 @@
+/* ==========================================================================
+   Spectra Music — «Моя волна» (персональная rotor-сессия Яндекс Музыки).
+   Работает поверх тёмной и светлой темы, используя их CSS-переменные.
+   ========================================================================== */
+
+.wave-page { padding-bottom: 12px; }
+.wave-head .page-sub { max-width: 780px; line-height: 1.5; }
+.wave-hero {
+  position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 26px;
+  padding: 28px 30px; color: #fff;
+  background:
+    radial-gradient(85% 130% at 100% 0%, rgba(255, 238, 0, 0.15), transparent 60%),
+    linear-gradient(145deg, #1c1c17 0%, #121212 54%, #151515 100%);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.38);
+}
+.wave-hero-idle { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 13px; min-height: 330px; padding: 48px 26px; }
+.wave-hero-live { display: flex; align-items: center; min-height: 258px; }
+.wave-bgmark { position: absolute; right: -8px; top: -26px; color: var(--ym-yellow); opacity: 0.07; transform: rotate(-8deg); pointer-events: none; line-height: 0; }
+.wave-big-ico {
+  width: 96px; height: 96px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; line-height: 0;
+  color: var(--ym-yellow); background: radial-gradient(circle at 35% 30%, rgba(255, 238, 0, 0.24), rgba(255, 238, 0, 0.05));
+  box-shadow: 0 0 60px rgba(255, 238, 0, 0.12), inset 0 0 0 1px rgba(255, 238, 0, 0.17);
+}
+.wave-hero-idle h2 { margin: 4px 0 0; font-family: var(--font-heading); font-size: 30px; line-height: 1.15; color: #fff; }
+.wave-lead { max-width: 610px; font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, 0.64); }
+.wave-hint { font-size: 12px; line-height: 1.45; color: rgba(255, 255, 255, 0.42); }
+.wave-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 18px; }
+.wave-hero-idle .wave-actions { justify-content: center; margin-top: 8px; }
+.wave-spinner { width: 28px; height: 28px; margin-bottom: 4px; }
+.wave-start-btn { height: 48px; padding: 0 26px; font-size: 15px; gap: 9px; }
+.wave-now { position: relative; z-index: 1; display: flex; align-items: center; gap: 24px; min-width: 0; flex: 1; }
+.wave-cover.cover {
+  width: 170px; height: 170px; flex: none; border-radius: 22px; background: #202020; color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.55), 0 0 80px rgba(255, 238, 0, 0.1);
+}
+.wave-cover.cover img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.wave-now-text { min-width: 0; flex: 1; }
+.wave-now-kicker { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 9px; color: var(--ym-yellow); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.wave-now-kicker .ic { flex: none; }
+.wave-now-title { margin: 0; font-family: var(--font-heading); font-size: clamp(23px, 2.5vw, 36px); line-height: 1.12; font-weight: 800; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
+.wave-now-artist { margin-top: 8px; font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, 0.62); overflow-wrap: anywhere; }
+.wave-react {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 15px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s, transform 0.1s, box-shadow 0.14s;
+}
+.wave-react:hover { background: rgba(255, 255, 255, 0.11); color: #fff; }
+.wave-react:active { transform: scale(0.97); }
+.wave-react.on { background: rgba(255, 238, 0, 0.14); border-color: rgba(255, 238, 0, 0.35); color: var(--ym-yellow); }
+.wave-react.on .ic { color: var(--ym-yellow); fill: var(--ym-yellow); }
+.wave-react-no.on { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); color: #fff; }
+.wave-react-no.on .ic { fill: none; color: #fff; }
+.wave-new-btn { margin-left: auto; }
+
+.wave-list-section { margin-top: 30px; }
+.wave-list-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; margin: 0 2px 13px; }
+.wave-list-head h2 { margin: 0; font-family: var(--font-heading); font-size: 24px; line-height: 1.15; }
+.wave-list-count { font-size: 12px; line-height: 1.4; color: var(--ym-text-3); }
+.wave-list { display: flex; flex-direction: column; gap: 2px; }
+.wave-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px; border: 1px solid transparent;
+  border-radius: 14px; color: var(--text); text-align: left; background: transparent; cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, box-shadow 0.14s;
+}
+.wave-row:hover { background: rgba(255, 255, 255, 0.05); }
+.wave-row.playing { background: rgba(255, 238, 0, 0.075); border-color: rgba(255, 238, 0, 0.2); }
+.wave-row-num { flex: none; width: 24px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; color: var(--ym-text-3); }
+.wave-row.playing .wave-row-num { color: var(--ym-yellow); }
+.wave-row-cover.cover { width: 44px; height: 44px; flex: none; border-radius: 10px; background: #202020; color: rgba(255, 255, 255, 0.3); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.26); }
+.wave-row-cover.cover img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.wave-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wave-row-text b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wave-row-text small { display: block; font-size: 12px; line-height: 1.3; color: var(--ym-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wave-row-marks { flex: none; display: inline-flex; gap: 5px; align-items: center; color: var(--ym-yellow); }
+.wave-row-marks .wave-dislike { display: inline-flex; color: var(--ym-text-2); }
+.wave-row-dur { flex: none; width: 42px; text-align: right; font-size: 12px; color: var(--ym-text-3); font-variant-numeric: tabular-nums; }
+.wave-status { display: flex; align-items: center; gap: 8px; margin: 15px 4px 0; font-size: 12px; line-height: 1.45; color: var(--ym-text-3); }
+.wave-status > span { display: inline-flex; align-items: center; gap: 6px; }
+.wave-status .ic { flex: none; color: var(--ym-yellow); }
+.wave-status .spinner { width: 15px; height: 15px; margin: 0; flex: none; }
+.wave-err { color: var(--red); }
+.wave-retry-row { margin-top: 10px; }
+.wave-error { margin-bottom: 16px; }
+
+/* ---------- светлая тема «Тёплый рельеф» ---------- */
+html[data-style="clay"] .wave-hero {
+  background:
+    radial-gradient(85% 130% at 100% 0%, rgba(255, 222, 64, 0.42), transparent 62%),
+    var(--c-surface-grad);
+  border: 1px solid rgba(255, 255, 255, 0.48); color: var(--c-ink); box-shadow: var(--c-out);
+}
+html[data-style="clay"] .wave-bgmark { color: var(--c-accent); opacity: 0.12; }
+html[data-style="clay"] .wave-big-ico {
+  background: var(--c-raised-grad); color: var(--c-accent); border: 1px solid rgba(255, 255, 255, 0.5); box-shadow: var(--c-out-sm);
+}
+html[data-style="clay"] .wave-hero-idle h2,
+html[data-style="clay"] .wave-now-title { color: var(--c-ink); }
+html[data-style="clay"] .wave-lead,
+html[data-style="clay"] .wave-now-artist { color: var(--c-muted); }
+html[data-style="clay"] .wave-hint { color: var(--c-dim); }
+html[data-style="clay"] .wave-now-kicker { color: var(--c-accent-deep); }
+html[data-style="clay"] .wave-cover.cover {
+  background: #d6d3cd; color: var(--c-dim); border: 1px solid rgba(255, 255, 255, 0.56);
+  box-shadow: 14px 18px 34px rgba(101, 94, 86, 0.36), -10px -10px 24px rgba(255, 255, 255, 0.84);
+}
+html[data-style="clay"] .wave-react {
+  background: var(--c-raised-grad); border: 1px solid rgba(255, 255, 255, 0.46); color: #4f4a44; box-shadow: var(--c-out-xs);
+}
+html[data-style="clay"] .wave-react:hover { background: linear-gradient(145deg, #f3f2ef, #e3e0dc); color: var(--c-ink); }
+html[data-style="clay"] .wave-react.on { background: #e0deda; border-color: rgba(112, 83, 0, 0.3); color: var(--c-accent-deep); box-shadow: var(--c-in-sm); }
+html[data-style="clay"] .wave-react.on .ic { color: var(--c-accent); fill: var(--c-accent); }
+html[data-style="clay"] .wave-react-no.on { background: #e0deda; border-color: rgba(112, 83, 0, 0.3); color: var(--c-accent-deep); }
+html[data-style="clay"] .wave-react-no.on .ic { fill: none; color: var(--c-accent-deep); }
+html[data-style="clay"] .wave-row { color: var(--c-ink); }
+html[data-style="clay"] .wave-row:hover { background: var(--c-raised-grad); box-shadow: var(--c-out-xs); }
+html[data-style="clay"] .wave-row.playing { background: #e0deda; border-color: rgba(112, 83, 0, 0.24); box-shadow: var(--c-in-sm); }
+html[data-style="clay"] .wave-row.playing .wave-row-text b { color: var(--c-accent-deep); }
+html[data-style="clay"] .wave-row-num,
+html[data-style="clay"] .wave-row-text small,
+html[data-style="clay"] .wave-row-dur,
+html[data-style="clay"] .wave-list-count,
+html[data-style="clay"] .wave-status { color: var(--c-muted); }
+html[data-style="clay"] .wave-row.playing .wave-row-num,
+html[data-style="clay"] .wave-status .ic,
+html[data-style="clay"] .wave-row-marks { color: var(--c-accent); }
+html[data-style="clay"] .wave-row-cover.cover { background: #d6d3cd; box-shadow: 2px 3px 7px rgba(101, 94, 87, 0.3), -2px -2px 5px rgba(255, 255, 255, 0.64); }
+html[data-style="clay"] .wave-list-head h2 { color: var(--c-ink); }
+html[data-style="clay"] .wave-row-marks .wave-dislike { color: var(--c-muted); }
+html[data-style="clay"] .wave-err { color: var(--c-danger); }
+
+@media (max-width: 880px) {
+  .wave-hero { padding: 20px; border-radius: 22px; }
+  .wave-hero-idle { min-height: 260px; padding: 34px 18px; }
+  .wave-hero-idle h2 { font-size: 26px; }
+  .wave-now { flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+  .wave-cover.cover { width: 116px; height: 116px; border-radius: 18px; }
+  .wave-now-text { min-width: 180px; }
+  .wave-now-title { font-size: 23px; }
+  .wave-actions { margin-top: 14px; gap: 8px; }
+  .wave-react, .wave-actions .ghost-btn, .wave-actions .primary-btn { height: 38px; padding: 0 14px; font-size: 12.5px; }
+  .wave-new-btn { margin-left: 0; }
+  .wave-row { padding: 7px 8px; gap: 9px; }
+  .wave-row-dur { display: none; }
+  .wave-bgmark { right: -60px; }
+  .wave-list-section { margin-top: 24px; }
+}
+
+/* ---------- вход в Яндекс Музыку на телефоне ---------- */
+.modal:has(.phone-login-sheet) { width: min(500px, calc(100vw - 24px)); max-width: min(500px, calc(100vw - 24px)); }
+.phone-login-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.phone-login-head h3 { margin: 0; font-family: var(--font-heading); font-size: 26px; line-height: 1.15; color: #fff; }
+.phone-login-lead { margin: 10px 0 16px; font-size: 13.5px; line-height: 1.55; color: rgba(255, 255, 255, 0.64); }
+.phone-login-code { margin: 12px 0 16px; padding: 16px 14px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.045); text-align: center; }
+.phone-login-code-label { margin-bottom: 6px; color: var(--ym-text-3); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.phone-login-code .code-big { font-family: var(--font-heading); font-size: clamp(30px, 8vw, 44px); font-weight: 800; line-height: 1.2; letter-spacing: 0.08em; color: var(--ym-yellow); word-break: break-word; }
+.phone-login-code .hint { margin-top: 8px; color: var(--ym-text-3); font-size: 12px; }
+.phone-login-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.phone-login-actions .primary-btn { flex: 1; min-width: 200px; }
+.phone-login-status { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: var(--ym-text-2); font-size: 13px; }
+.phone-login-status .spinner { width: 16px; height: 16px; flex: none; }
+html[data-style="clay"] .phone-login-head h3 { color: var(--c-ink); }
+html[data-style="clay"] .phone-login-lead,
+html[data-style="clay"] .phone-login-status { color: var(--c-muted); }
+html[data-style="clay"] .phone-login-code { background: #e0deda; border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: var(--c-in-sm); }
+html[data-style="clay"] .phone-login-code .code-big { color: var(--c-accent-deep); }
+
+/* ---------- очередь загрузки лайкнутых треков волны ---------- */
+.wave-dl-section { margin-top: 24px; padding: 16px 18px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px; background: rgba(255, 255, 255, 0.035); }
+.wave-dl-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 6px; }
+.wave-dl-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-heading); font-size: 20px; line-height: 1.2; color: var(--text); }
+.wave-dl-head h2 .ic { color: var(--ym-yellow); flex: none; }
+.wave-dl-sum { font-size: 12px; color: var(--ym-text-3); }
+.wave-dl-hint { margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--ym-text-3); }
+.wave-dl-list { display: flex; flex-direction: column; gap: 2px; }
+.wave-dl-item { display: flex; align-items: center; gap: 10px; padding: 5px 2px; min-width: 0; }
+.wave-dl-cover.cover { width: 38px; height: 38px; flex: none; border-radius: 10px; background: #202020; color: rgba(255, 255, 255, 0.3); }
+.wave-dl-cover.cover img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.wave-dl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wave-dl-text b { font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.wave-dl-text small { font-size: 11.5px; line-height: 1.3; color: var(--ym-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wave-dl-item.error .wave-dl-text small { color: #ff8d8d; white-space: normal; }
+.wave-dl-bar { display: block; height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.09); overflow: hidden; margin-top: 3px; }
+.wave-dl-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ym-yellow); transition: width 0.2s; }
+.wave-dl-ok { flex: none; display: inline-flex; color: var(--ym-yellow); }
+.wave-dl-clock { flex: none; display: inline-flex; color: var(--ym-text-3); }
+.wave-dl-retry { flex: none; padding: 0 10px; height: 30px; font-size: 11.5px; }
+html[data-style="clay"] .wave-dl-section { background: var(--c-raised-grad); border-color: rgba(255, 255, 255, 0.5); box-shadow: var(--c-out-sm); }
+html[data-style="clay"] .wave-dl-head h2 { color: var(--c-ink); }
+html[data-style="clay"] .wave-dl-head h2 .ic,
+html[data-style="clay"] .wave-dl-ok { color: var(--c-accent-deep); }
+html[data-style="clay"] .wave-dl-hint,
+html[data-style="clay"] .wave-dl-sum,
+html[data-style="clay"] .wave-dl-text small { color: var(--c-muted); }
+html[data-style="clay"] .wave-dl-text b { color: var(--c-ink); }
+html[data-style="clay"] .wave-dl-bar { background: #d6d3ce; }
+html[data-style="clay"] .wave-dl-bar > span { background: var(--c-accent-deep); }
+html[data-style="clay"] .wave-dl-item.error .wave-dl-text small { color: #b23939; }
+
+/* ---------- Яндекс Музыка: библиотека, артисты, альбомы, похожие ---------- */
+.yx-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.yx-likes-card { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.yx-likes-icon { width: 74px; height: 74px; border-radius: 20px; display: flex; align-items: center; justify-content: center; flex: none; background: rgba(255, 238, 0, 0.12); color: var(--ym-yellow); }
+.yx-likes-info { flex: 1; min-width: 200px; }
+.yx-likes-info h2 { margin: 2px 0 4px; font-family: var(--font-heading); font-size: 28px; line-height: 1.15; color: var(--text); }
+.yx-pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.yx-pl-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.yx-pl-card { width: 100%; text-align: left; border: 0; background: transparent; color: inherit; padding: 0; cursor: pointer; }
+.yx-pl-card .card-cover { width: 100%; aspect-ratio: 1; }
+.yx-pl-dl { width: 100%; justify-content: center; }
+.yx-track-list { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+.yx-track-row { flex-wrap: wrap; }
+.yx-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 6px; }
+.yx-row-actions .small-btn { height: 30px; padding: 0 10px; font-size: 11.5px; gap: 5px; }
+.yx-link { border: 0; background: none; padding: 0; font: inherit; color: var(--ym-yellow); cursor: pointer; text-align: left; }
+.yx-link:hover { text-decoration: underline; }
+.yx-sim-grid { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.yx-sim-artist { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px; background: transparent; border: 0; color: var(--text); font-size: 12px; cursor: pointer; text-align: center; }
+.yx-sim-cover.cover { width: 72px; height: 72px; border-radius: 50%; flex: none; }
+.yx-sim-cover.cover img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.yx-album-card { text-align: left; border: 0; background: transparent; color: inherit; padding: 0; cursor: pointer; }
+.yx-lyrics-card { margin-top: 0; }
+.yx-lyrics-stats, .yx-lyrics-current { font-size: 12.5px; line-height: 1.45; color: var(--ym-text-2); margin-top: 6px; word-break: break-word; }
+.yx-lyrics-card h2 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-size: 20px; }
+.yx-actions .primary-btn { flex: none; }
+.yx-import-box { margin-top: 12px; }
+.yx-import-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.035); font-size: 12.5px; line-height: 1.4; color: var(--ym-text-2); }
+.yx-import-summary .ic { color: var(--ym-yellow); flex: none; }
+.yx-import-summary .yx-link { margin-left: auto; }
+html[data-style="clay"] .yx-link { color: var(--c-accent-deep); }
+html[data-style="clay"] .yx-likes-icon { background: linear-gradient(145deg, #f1e7c4, #e3d5a9); color: var(--c-accent-deep); box-shadow: var(--c-in-sm); }
+html[data-style="clay"] .yx-likes-info h2,
+html[data-style="clay"] .yx-sim-artist { color: var(--c-ink); }
+html[data-style="clay"] .yx-lyrics-stats, html[data-style="clay"] .yx-lyrics-current { color: var(--c-muted); }
+html[data-style="clay"] .yx-import-summary { color: var(--c-muted); background: var(--c-raised-grad); box-shadow: var(--c-out-xs); border-color: rgba(255, 255, 255, 0.4); }
+@media (max-width: 700px) {
+  .yx-row-actions { margin-left: 0; width: 100%; }
+  .yx-likes-icon { width: 58px; height: 58px; border-radius: 16px; }
+}
+
+/* ---------- Единый экран «Яндекс и волна»: волна + библиотека Яндекса ---------- */
+.yw-unified { display: flex; flex-direction: column; }
+.yw-unified > .yw-head { margin-bottom: 14px; }
+.yw-unified .yw-wave .wave-page { padding-bottom: 0; }
+.yw-unified .yw-yandex .yx-likes-card { margin-top: 0; }
+.yw-divider {
+  display: flex; align-items: center; gap: 14px; margin: 26px 0 16px;
+  color: var(--c-muted, var(--muted)); font-size: 11px; font-weight: 700;
+  letter-spacing: 0.11em; text-transform: uppercase; white-space: nowrap;
+}
+.yw-divider::before, .yw-divider::after { content: ''; flex: 1; min-width: 16px; height: 1px; background: currentColor; opacity: 0.25; }
+.yw-divider span { display: inline-flex; align-items: center; gap: 6px; }
+.yw-divider b { font-weight: 700; }
+@media (max-width: 600px) {
+  .yw-divider { margin: 20px 0 14px; font-size: 10px; gap: 10px; }
+  .yw-unified > .yw-head { margin-bottom: 10px; }
+}

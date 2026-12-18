@@ -1,0 +1,12 @@
+node_modules/
+dist/
+_test/
+_research/
+android/build/
+android/app/src/main/assets/www/
+*.log
+archive/
+android/signing/
+build/apk/
+.env
+.env.*
