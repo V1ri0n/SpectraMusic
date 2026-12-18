@@ -5650,7 +5650,7 @@ function pushAndroidMediaInfo() {
     const t = P.currentId ? trackById(P.currentId) : null;
     const dur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (t && t.duration ? t.duration : 0);
     NATIVE.updateMediaInfo(JSON.stringify({
-      id: P.currentId || '', title: t ? t.title : '', artist: t ? (t.artist + (() => { const b = []; if (P.repeat === 'one') b.push('🔁 один'); else if (P.repeat === 'all') b.push('🔁 все'); if (t.wave ? !!t.waveLiked : !!t.favorite) b.push('♥'); return b.length ? ' · ' + b.join(' · ') : ''; })()) : '', album: t ? (t.album || '') : '',
+      id: P.currentId || '', title: t ? t.title : '', artist: t ? t.artist : '', album: t ? (t.album || '') : '',
       cover: t && t.cover ? t.cover : '', duration: Number(dur || 0), position: Number(audio.currentTime || 0),
       playing: !audio.paused && !!P.currentId,
       repeat: P.repeat || 'off', favorite: t ? (t.wave ? !!t.waveLiked : !!t.favorite) : false,
