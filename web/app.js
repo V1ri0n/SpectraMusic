@@ -3286,8 +3286,9 @@ function updateHasNew() {
   const st = getUpdateState(), cur = getAppVersion();
   return !!(st.latest && cur && isNewerAppVersion(st.latest.version, cur));
 }
-function updateNotificationsEnabled() { try { return localStorage.getItem('om_update_notifications') !== '0'; } catch { return true; } }
+function updateAutoCheckEnabled() { try { return localStorage.getItem('om_update_check_enabled') !== '0' && localStorage.getItem('om_update_notifications') !== '0'; } catch { return true; } }
 async function checkForUpdates(force = false) {
+  if (!force && !updateAutoCheckEnabled()) { renderUpdateNotice(); return; }
   const st = getUpdateState();
   const now = Date.now();
   if (!force && now - st.checkedAt < 6 * 60 * 60 * 1000) { renderUpdateNotice(); return; }
@@ -3322,7 +3323,7 @@ function renderUpdateNotice() {
   const latest = st.latest;
   let dismissed = '';
   try { dismissed = localStorage.getItem('om_update_dismissed') || ''; } catch { /* ignore */ }
-  const has = !!(latest && cur && isNewerAppVersion(latest.version, cur) && dismissed !== latest.version && updateNotificationsEnabled());
+  const has = !!(latest && cur && isNewerAppVersion(latest.version, cur) && dismissed !== latest.version && updateAutoCheckEnabled());
   if (!has) { el.classList.add('hidden'); el.innerHTML = ''; return; }
   const action = IS_ANDROID
     ? `<button class="primary-btn small-btn" data-action="android-github-update" type="button">${icon('download', 15)}Установить</button>`
@@ -3332,14 +3333,21 @@ function renderUpdateNotice() {
 }
 function updatePanelHtml() {
   const st = getUpdateState(), cur = getAppVersion() || '—', latest = st.latest;
-  const has = updateHasNew();
-  let stateText = st.checking ? 'Проверяем обновления…' : st.error ? ('Не удалось проверить: ' + st.error) : has ? ('Доступна новая версия ' + latest.version) : latest ? ('У тебя последняя версия — ' + cur) : 'Проверим наличие новой версии на GitHub.';
+  const has = updateHasNew(), auto = updateAutoCheckEnabled();
+  let stateText;
+  if (st.checking) stateText = 'Проверяем обновления через GitHub…';
+  else if (st.error) stateText = 'Не удалось проверить: ' + st.error;
+  else if (has) stateText = 'Доступна новая версия ' + latest.version;
+  else if (!auto && !latest) stateText = 'Автопроверка обновлений отключена.';
+  else if (latest) stateText = 'У тебя последняя версия — ' + cur;
+  else stateText = 'Проверим наличие новой версии на GitHub.';
   let btn = '';
   if (has) btn = IS_ANDROID ? `<button class="primary-btn small-btn" data-action="android-github-update" type="button">${icon('download', 16)}Установить ${esc(latest.version)}</button>` : `<button class="primary-btn small-btn" data-action="open-url" data-url="${esc(updateDownloadUrl())}" type="button">${icon('download', 16)}Скачать ${esc(latest.version)}</button>`;
+  const sub = auto ? 'Приложение само проверяет GitHub при запуске и раз в 6 часов.' : 'Автоматическая проверка выключена. Кнопка «Проверить обновления» работает вручную.';
   return `<div class="panel update-panel"><h2>${icon('download', 19)} Обновления</h2>
-    <div class="hint" style="margin-top:0">Текущая версия: <b>${esc(cur)}</b>. ${has ? 'Новая версия опубликована на GitHub.' : 'Проверяем последний релиз на GitHub.'}</div>
+    <div class="hint" style="margin-top:0">Текущая версия: <b>${esc(cur)}</b>. ${sub}</div>
     <div class="status-line" style="margin-top:8px">${st.checking ? '<span class="spinner"></span>' : has ? icon('download', 16) : st.error ? icon('info', 16) : icon('check', 16)}<span class="${has ? '' : st.error ? 'muted' : 'ok'}">${esc(stateText)}</span></div>
-    <div class="row" style="margin-top:10px"><button class="ghost-btn small-btn" data-action="update-check" type="button" ${st.checking ? 'disabled' : ''}>${icon('sync', 15)}Проверить обновления</button>${btn}<button class="ghost-btn small-btn" data-action="update-mute" type="button">${updateNotificationsEnabled() ? 'Отключить уведомления' : 'Включить уведомления'}</button></div>
+    <div class="row" style="margin-top:10px"><button class="ghost-btn small-btn" data-action="update-check" type="button" ${st.checking ? 'disabled' : ''}>${icon('sync', 15)}Проверить обновления</button>${btn}<button class="ghost-btn small-btn" data-action="update-toggle-check" type="button">${auto ? 'Отключить проверку обновлений' : 'Включить проверку обновлений'}</button></div>
   </div>`;
 }
 function downloadGithubUpdate() {
@@ -6308,7 +6316,15 @@ async function handleAction(action, el, ev) {
     case 'android-update': downloadApkUpdate(); break;
     case 'check-apk-update': refreshAndroidApkInfo(); break;
     case 'update-check': await checkForUpdates(true); break;
-    case 'update-mute': try { localStorage.setItem('om_update_notifications', updateNotificationsEnabled() ? '0' : '1'); } catch { /* ignore */ } renderUpdateNotice(); if (S.view === 'settings') renderView(); toast(updateNotificationsEnabled() ? 'Уведомления об обновлениях включены' : 'Уведомления об обновлениях отключены'); break;
+    case 'update-toggle-check': {
+      const on = !updateAutoCheckEnabled();
+      try { localStorage.setItem('om_update_check_enabled', on ? '1' : '0'); localStorage.removeItem('om_update_notifications'); } catch { /* ignore */ }
+      renderUpdateNotice();
+      if (S.view === 'settings') renderView();
+      toast(on ? 'Автопроверка обновлений включена' : 'Автопроверка обновлений отключена');
+      if (on) checkForUpdates(true);
+      break;
+    }
     case 'update-dismiss': try { localStorage.setItem('om_update_dismissed', el.dataset.version || ''); } catch { /* ignore */ } renderUpdateNotice(); break;
     case 'android-github-update': downloadGithubUpdate(); break;
     case 'use-server': { S.android.serverUrl = el.dataset.url; localStorage.setItem('om_server', S.android.serverUrl); const inp = $('#serverUrlInput'); if (inp) inp.value = S.android.serverUrl; toast('Выбран сервер: ' + el.dataset.url); refreshAndroidApkInfo(); break; }
