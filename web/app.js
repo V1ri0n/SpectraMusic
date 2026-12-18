@@ -5653,7 +5653,6 @@ function pushAndroidMediaInfo() {
       id: P.currentId || '', title: t ? t.title : '', artist: t ? t.artist : '', album: t ? (t.album || '') : '',
       cover: t && t.cover ? t.cover : '', duration: Number(dur || 0), position: Number(audio.currentTime || 0),
       playing: !audio.paused && !!P.currentId,
-      repeat: P.repeat || 'off', favorite: t ? (t.wave ? !!t.waveLiked : !!t.favorite) : false,
     }));
   } catch { /* ignore */ }
 }
@@ -5716,8 +5715,6 @@ window.__omNative = {
       else if (c === 'pause') audio.pause();
       else if (c === 'next') nextTrack(true);
       else if (c === 'prev') prevTrack();
-      else if (c === 'repeat') { P.repeat = P.repeat === 'off' ? 'all' : P.repeat === 'all' ? 'one' : 'off'; updatePlayerUI(); toast(P.repeat === 'one' ? 'Повтор: один трек' : P.repeat === 'all' ? 'Повтор: все' : 'Повтор: выкл'); }
-      else if (c === 'like') { if (P.currentId) { Promise.resolve(toggleFavorite(P.currentId)).then(() => { try { pushAndroidMediaInfo(); } catch { /* ignore */ } scheduleAndroidMediaUpdate(); }).catch(() => {}); } }
       else if (c.indexOf('seek:') === 0) { const ms = Number(c.slice(5)); if (isFinite(ms)) audio.currentTime = Math.max(0, ms / 1000); }
       else if (c.indexOf('btlog:') === 0) { logAndroidError('bt', c.slice(6)); }
     } catch { /* ignore */ }
