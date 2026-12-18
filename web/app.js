@@ -3471,6 +3471,7 @@ function loadCurrent(autoPlay = true) {
   const nextId = P.queue[P.index] || null;
   const t = nextId ? trackById(nextId) : null;
   const prevId = P.currentId;
+  if (IS_ANDROID && S.android && prevId !== nextId) { S.android.blobTried = null; S.android.repairTried = null; }
   if (prevId && prevId !== nextId) {
     const prevT = trackById(prevId);
     if (prevT && prevT.wave) {
@@ -5755,15 +5756,29 @@ async function androidBlobFallback(id) {
     const buf = await r.arrayBuffer();
     if (!buf.byteLength) throw new Error('пустой файл');
     if (currentAudioTrackId() !== id) return;
+    // If this is recovery of a track that was already playing, continue from the same second.
+    // On first load (no matching src yet) we start from the beginning and autoplay.
+    const sameSrc = audio.dataset.src === trackSrc(t) && !!audio.getAttribute('src');
+    const resumeAt = sameSrc ? Math.max(0, Number(audio.currentTime) || 0) : 0;
+    const resumePlay = sameSrc ? !!P.playing : true;
     if (androidBlobUrl) { try { URL.revokeObjectURL(androidBlobUrl); } catch { /* ignore */ } }
     const ext = String(t.ext || '').toLowerCase();
     androidBlobUrl = URL.createObjectURL(new Blob([buf], { type: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
     androidBlobFor = id;
     audio.dataset.src = trackSrc(t);
+    const applyBlob = () => {
+      try {
+        if (resumeAt > 0) {
+          const dur = Number(audio.duration);
+          audio.currentTime = Number.isFinite(dur) && dur > 0 ? Math.min(resumeAt, Math.max(0, dur - 0.15)) : resumeAt;
+        }
+      } catch { /* ignore */ }
+      if (resumePlay) audio.play().catch(() => { /* ошибка придёт в error */ });
+    };
+    if (audio.readyState >= 1) applyBlob(); else audio.addEventListener('loadedmetadata', applyBlob, { once: true });
     audio.src = androidBlobUrl;
     audio.load();
     logAndroidError('blob', 'играем через blob (' + buf.byteLength + ' байт)', { trackId: id, title: t.title });
-    // помечаем последнюю audio-ошибку этого трека как вылеченную blob-путём (для отчётов)
     try {
       const lg = S.android.errorLog || [];
       for (let i = lg.length - 1; i >= 0; i--) {
@@ -5771,7 +5786,6 @@ async function androidBlobFallback(id) {
       }
       localStorage.setItem('om_android_errorlog', JSON.stringify(lg));
     } catch { /* ignore */ }
-    if (currentAudioTrackId() === id) audio.play().catch(() => { /* ошибка придёт в error */ });
   } catch (e) {
     logAndroidError('blob', 'ошибка blob: ' + (e && e.message ? e.message : e), { trackId: id });
     if (currentAudioTrackId() === id && S.android.repairTried !== id) repairAndroidTrack(id);
@@ -5797,7 +5811,7 @@ async function repairAndroidTrack(id) {
     rebuildAndroidLibrary();
     toast('Файл перекачан — включаем', 'ok');
     repairInFlight = null;
-    if (currentAudioTrackId() === id) { revokeAndroidBlob(); audio.dataset.src = ''; loadCurrent(true); }
+    if (currentAudioTrackId() === id) { revokeAndroidBlob(); audio.dataset.src = ''; S.android.blobTried = null; loadCurrent(true); }
   } catch (e) {
     repairInFlight = null;
     logAndroidError('repair', (e && e.message ? e.message : e), { trackId: id, title: t.title });
@@ -6547,7 +6561,7 @@ function bindEvents() {
   $('#queueClose').addEventListener('click', () => { $('#queuePanel').classList.remove('open'); updatePlayerUI(); });
   $('#view').addEventListener('scroll', onViewScroll, { passive: true });
 
-  audio.addEventListener('play', () => { P.playing = true; if (S.android) { S.android.repairTried = null; S.android.blobTried = null; } if (P.currentId && listenState.id !== P.currentId) listenSwitch(P.currentId); listenState.lastTick = Date.now(); updatePlayerUI(); highlightPlayingRows(); renderQueue(); updateAndroidPlaybackService(); waveOnAudioPlay(); resumeRainPlayback(); });
+  audio.addEventListener('play', () => { P.playing = true; if (P.currentId && listenState.id !== P.currentId) listenSwitch(P.currentId); listenState.lastTick = Date.now(); updatePlayerUI(); highlightPlayingRows(); renderQueue(); updateAndroidPlaybackService(); waveOnAudioPlay(); resumeRainPlayback(); });
   audio.addEventListener('pause', () => { P.playing = false; listenFlush(); updatePlayerUI(); highlightPlayingRows(); renderQueue(); updateAndroidPlaybackService(); pauseRainPlayback(); });
   audio.addEventListener('timeupdate', updateSeekUI);
   audio.addEventListener('durationchange', updateSeekUI);
