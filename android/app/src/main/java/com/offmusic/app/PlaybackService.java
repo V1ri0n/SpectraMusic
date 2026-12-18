@@ -15,7 +15,6 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -136,7 +135,6 @@ public class PlaybackService extends Service {
                 @Override public void onSkipToPrevious() { dispatch("prev"); }
                 @Override public void onSeekTo(long pos) { dispatch("seek:" + pos); }
                 @Override public void onStop() { dispatch("pause"); }
-                @Override public void onCustomAction(String action, Bundle extras) { if (action != null) dispatch(action); }
                 @Override public boolean onMediaButtonEvent(Intent intent) {
                     // Явная обработка кнопок наушников: одно нажатие — play/pause (toggle),
                     // двойное/тройное обычно приходит как NEXT/PREVIOUS — их тоже ловим.
@@ -321,17 +319,9 @@ public class PlaybackService extends Service {
             long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                     | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                     | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_STOP;
-            String repeat = info != null ? info.optString("repeat", "off") : "off";
-            boolean favorite = info != null && info.optBoolean("favorite", false);
-            PlaybackState.Builder psb = new PlaybackState.Builder().setActions(actions)
-                    .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, safePos, playing ? 1f : 0f, SystemClock.elapsedRealtime());
-            // These custom actions make repeat/like visible in Dynamic Island / system media player.
-            // Keep the standard transport flags and the normal onPlay/onPause/onSkip* callbacks intact.
-            try {
-                psb.addCustomAction(new PlaybackState.CustomAction.Builder("repeat", "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл", R.drawable.ic_media_repeat).build());
-                psb.addCustomAction(new PlaybackState.CustomAction.Builder("like", favorite ? "Убрать лайк" : "Нравится", R.drawable.ic_media_like).build());
-            } catch (Exception ignored) { }
-            mediaSession.setPlaybackState(psb.build());
+            mediaSession.setPlaybackState(new PlaybackState.Builder().setActions(actions)
+                    .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, safePos, playing ? 1f : 0f, SystemClock.elapsedRealtime())
+                    .build());
         } catch (Exception ignored) { }
         try {
             if (isRunning) {
