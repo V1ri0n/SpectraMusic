@@ -64,7 +64,7 @@ function mapRotorSequence(result) {
     if (!item || item.type !== 'track' || !item.track) continue;
     const t = mapTrack(item.track);
     if (!t.yandexId || t.available === false) continue;
-    out.push({ ...t, liked: !!item.liked });
+    out.push({ ...t, liked: !!(item.liked || item.track?.liked || item.track?.userInfo?.liked) });
   }
   return out;
 }

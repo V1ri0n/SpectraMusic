@@ -162,7 +162,6 @@ const S = {
     lyricsJob: null, lyricsTimer: 0,
   },
   phoneLogin: null,
-  scratch: { active: false, anchor: 0, startX: 0, lastX: 0, pointerId: null, lastAt: 0, savedRate: 1, savedTime: 0, wasPlaying: false, filter: null, ready: false, buffer: null, node: null, lastRate: 0, pos: 0, prepareSeq: 0, loading: false, error: '' },
   player: { queue: [], index: -1, currentId: null, playing: false, shuffle: false, repeat: 'off', seeking: false, history: [], context: '' },
   android: {
     manifest: null, local: { tracks: {}, covers: {} },
@@ -298,7 +297,6 @@ function closeModal() {
   stopQrScanner();
   if (S.lyrics && S.lyrics.open) { S.lyrics.open = false; S.lyrics.token = (S.lyrics.token || 0) + 1; }
   if (S.lyricsEditor) { S.lyricsEditor.token = (S.lyricsEditor.token || 0) + 1; S.lyricsEditor = null; }
-  if (S.scratch && S.scratch.active) finishScratch();
   if (S.karaoke && S.karaoke.on) { S.karaoke.on = false; try { reloadAudioSourcePreserveTime(); } catch { /* ignore */ } }
   if (S.modal && S.modal.type === 'phone-yandex-login' && S.phoneLogin) {
     S.phoneLogin.active = false;
@@ -750,7 +748,7 @@ function mapPhoneRotorTracks(sequence) {
       cover: coverFromYandexUri(t.coverUri || album.coverUri),
       available: t.available !== false, explicit: !!t.explicit,
       sourceUrl: album.id ? `https://music.yandex.ru/album/${album.id}/track/${t.id}` : `https://music.yandex.ru/track/${t.id}`,
-      liked: !!item.liked,
+      liked: !!(item.liked || t.liked || t.userInfo?.liked),
     });
   }
   return out;
@@ -1026,7 +1024,7 @@ async function startWave(opts = {}) {
     S.wave.terminated = !!r.terminated; S.wave.loading = false; S.wave.active = true;
     const tracks = registerWaveTracks(r.tracks || [], sid, S.wave.batchId);
     if (!tracks.length) throw new Error('Яндекс не вернул треки для волны — попробуйте ещё раз');
-    P.shuffle = false; P.repeat = 'off'; P.history = []; P.queue = tracks.map((t) => t.id); P.index = 0;
+    P.shuffle = false; P.repeat = 'off'; P.history = []; P.shuffleFuture = []; P.queue = tracks.map((t) => t.id); P.index = 0;
     P.context = 'Моя волна';
     loadCurrent(true);
     if (isWaveView() || fromHome) renderView();
@@ -1075,7 +1073,7 @@ function wavePlayTrack(id) {
   if (P.currentId === id) { togglePlay(); return; }
   const idx = P.queue.indexOf(id);
   if (idx < 0) return;
-  P.index = idx; P.history = []; loadCurrent(true);
+  P.index = idx; P.history = []; P.shuffleFuture = []; loadCurrent(true);
   if (isWaveView()) renderView();
 }
 function viewWave(showHead = true) {
@@ -1371,9 +1369,9 @@ function viewLibrary(favoritesOnly) {
   if (!favoritesOnly && allCount) {
     const pls = S.library.playlists || [];
     const favCount = S.library.tracks.filter((t) => t.favorite).length;
-    const plsHtml = pls.slice(0, 2).map((p) => {
+    const plsHtml = pls.map((p) => {
       const ids = p.trackIds.filter((id) => trackById(id)); const first = ids.length ? trackById(ids[0]) : null;
-      return `<button class="mcol-pl" data-action="go-playlist" data-id="${esc(p.id)}" type="button">${first ? coverHtml(first.cover, 'mcol-pl-cover', 0, first.id) : `<span class="ph mcol-pl-cover">${icon('list', 22)}</span>`}<span class="mcol-pl-text"><b>${esc(p.name)}</b><small>${ids.length} ${plural(ids.length, 'трек', 'трека', 'треков')}</small></span>${icon('next', 18)}</button>`;
+      return `<button class="mcol-pl" data-action="play-playlist" data-id="${esc(p.id)}" type="button">${first ? coverHtml(first.cover, 'mcol-pl-cover', 0, first.id) : `<span class="ph mcol-pl-cover">${icon('list', 22)}</span>`}<span class="mcol-pl-text"><b>${esc(p.name)}</b><small>${ids.length} ${plural(ids.length, 'трек', 'трека', 'треков')}</small></span>${icon('next', 18)}</button>`;
     }).join('');
     colHero = `<div class="mcol-hero">
       <div class="mcol-top"><h1>Коллекция</h1><button class="icon-btn" data-action="mobile-search" type="button" aria-label="Поиск">${icon('search', 22)}</button></div>
@@ -2248,7 +2246,7 @@ function bulletStartRound(index, round) {
   P.shuffle = false;
   P.queue = ids.slice();
   P.index = idx;
-  P.history = [];
+  P.history = []; P.shuffleFuture = [];
   loadCurrent(true);
   try { audio.currentTime = 0; } catch { /* ignore */ }
   const b = S.bullet;
@@ -2564,7 +2562,7 @@ function playClocktowerCategory(cat) {
   P.shuffle = false;
   const queue = m.shuffle === false ? ids.slice() : ctShuffled(ids);
   P.repeat = queue.length > 1 ? 'all' : 'off';
-  P.queue = queue; P.index = 0; P.history = [];
+  P.queue = queue; P.index = 0; P.history = []; P.shuffleFuture = [];
   loadCurrent(true);
   renderView();
   toast('Играет: ' + ctMappingLabel(m), 'ok');
@@ -3203,6 +3201,7 @@ function openAmbientMenu() {
   openModal(`<div class="ambient-sheet">
     <h3>${icon('rain', 18)} Эмбиент</h3>
     <div class="hint" style="margin:-4px 0 9px">Что звучит на фоне вместе с музыкой. Нажмите на кнопку эмбиента — включить или выключить, зажмите — открыть этот выбор.</div>
+    <div class="ambient-vol-menu"><label for="ambientVolMenu">Громкость эмбиента</label><input id="ambientVolMenu" type="range" min="0" max="100" step="1" value="${Math.round((S.rain && S.rain.volume !== undefined ? S.rain.volume : .5) * 100)}" style="--p:${Math.round((S.rain && S.rain.volume !== undefined ? S.rain.volume : .5) * 100)}%"><span id="ambientVolMenuValue">${Math.round((S.rain && S.rain.volume !== undefined ? S.rain.volume : .5) * 100)}%</span></div>
     <button class="ambient-row ${!curId ? 'active' : ''}" data-action="ambient-select" data-kind="rain" type="button"><span class="ambient-ico">${icon('rain', 22)}</span><span class="ambient-ti"><b>Обычный дождь</b><span>Предустановленный эмбиент</span></span><span class="ambient-check">${!curId ? icon('check', 18) : ''}</span></button>
     <div class="hint" style="margin:12px 0 5px">Или выберите любой трек из медиатеки — он будет играть на репите на фоне.</div>
     <input class="input" id="ambientSearch" placeholder="Поиск трека по названию или исполнителю…" autocomplete="off" spellcheck="false">
@@ -3287,6 +3286,7 @@ function updateHasNew() {
   const st = getUpdateState(), cur = getAppVersion();
   return !!(st.latest && cur && isNewerAppVersion(st.latest.version, cur));
 }
+function updateNotificationsEnabled() { try { return localStorage.getItem('om_update_notifications') !== '0'; } catch { return true; } }
 async function checkForUpdates(force = false) {
   const st = getUpdateState();
   const now = Date.now();
@@ -3322,7 +3322,7 @@ function renderUpdateNotice() {
   const latest = st.latest;
   let dismissed = '';
   try { dismissed = localStorage.getItem('om_update_dismissed') || ''; } catch { /* ignore */ }
-  const has = !!(latest && cur && isNewerAppVersion(latest.version, cur) && dismissed !== latest.version);
+  const has = !!(latest && cur && isNewerAppVersion(latest.version, cur) && dismissed !== latest.version && updateNotificationsEnabled());
   if (!has) { el.classList.add('hidden'); el.innerHTML = ''; return; }
   const action = IS_ANDROID
     ? `<button class="primary-btn small-btn" data-action="android-github-update" type="button">${icon('download', 15)}Установить</button>`
@@ -3339,7 +3339,7 @@ function updatePanelHtml() {
   return `<div class="panel update-panel"><h2>${icon('download', 19)} Обновления</h2>
     <div class="hint" style="margin-top:0">Текущая версия: <b>${esc(cur)}</b>. ${has ? 'Новая версия опубликована на GitHub.' : 'Проверяем последний релиз на GitHub.'}</div>
     <div class="status-line" style="margin-top:8px">${st.checking ? '<span class="spinner"></span>' : has ? icon('download', 16) : st.error ? icon('info', 16) : icon('check', 16)}<span class="${has ? '' : st.error ? 'muted' : 'ok'}">${esc(stateText)}</span></div>
-    <div class="row" style="margin-top:10px"><button class="ghost-btn small-btn" data-action="update-check" type="button" ${st.checking ? 'disabled' : ''}>${icon('sync', 15)}Проверить обновления</button>${btn}</div>
+    <div class="row" style="margin-top:10px"><button class="ghost-btn small-btn" data-action="update-check" type="button" ${st.checking ? 'disabled' : ''}>${icon('sync', 15)}Проверить обновления</button>${btn}<button class="ghost-btn small-btn" data-action="update-mute" type="button">${updateNotificationsEnabled() ? 'Отключить уведомления' : 'Включить уведомления'}</button></div>
   </div>`;
 }
 function downloadGithubUpdate() {
@@ -3368,7 +3368,7 @@ function setQueue(ids, startId) {
   for (const id of ids) if (trackById(id) && !uniq.includes(id)) uniq.push(id);
   P.queue = uniq;
   P.index = startId ? uniq.indexOf(startId) : (uniq.length ? 0 : -1);
-  P.history = [];
+  P.history = []; P.shuffleFuture = [];
 }
 
 function lastPlayedSnapshot(t) {
@@ -3442,7 +3442,7 @@ function restoreLastPlayedTrack() {
   }
   P.queue = restoredIds;
   P.index = Math.max(0, restoredIndex);
-  P.history = [];
+  P.history = []; P.shuffleFuture = [];
   if (typeof saved.shuffle === 'boolean') P.shuffle = saved.shuffle;
   if (saved.repeat === 'off' || saved.repeat === 'all' || saved.repeat === 'one') P.repeat = saved.repeat;
   if (fromLibrary) {
@@ -3539,7 +3539,7 @@ function playContext(list, startId, opts = {}) {
     P.index = startId ? Math.max(0, arr.indexOf(startId)) : 0;
     // перемешанный контекст уже случайный: начинаем с первого
     P.index = 0;
-    P.history = [];
+    P.history = []; P.shuffleFuture = [];
     loadCurrent(true);
     return;
   }
@@ -3787,7 +3787,7 @@ function viewStage() {
         <button class="icon-btn stage-ctrl-sm ${S.rain.enabled ? 'on' : ''}" data-action="rain-toggle" type="button" title="Эмбиент: нажмите — включить, зажмите — выбрать" aria-label="Эмбиент">${icon('rain', 19)}</button>
         <button class="stage-text-btn ${t && t.wave ? 'hidden' : ''}" data-action="lyrics-open" type="button" title="Текст песни">${icon('lyrics', 18)}<span>Текст</span></button>
         <button class="stage-text-btn ${t && t.wave ? 'hidden' : ''}" data-action="karaoke-open" type="button" title="Караоке во весь экран">${icon('karaoke', 18)}<span>Караоке</span></button>
-        <button class="stage-text-btn ${t && t.wave ? 'hidden' : ''}" data-action="scratch-open" type="button" title="Пластинка: скретч">${icon('disc', 18)}<span>Пластинка</span></button>
+        
         <button class="icon-btn stage-ctrl-sm" id="stageMute" data-action="stage-mute" type="button" title="Звук" aria-label="Звук">${icon('volume', 19)}</button>
         <input id="stageVolume" class="range stage-volume" type="range" min="0" max="100" value="${S.volume}" aria-label="Громкость">
       </div>
@@ -3799,7 +3799,7 @@ function viewStage() {
         <div class="sm-top-actions">
           <button class="stage-ico ${t && t.wave ? 'hidden' : ''}" id="smKaraoke" data-action="karaoke-open" type="button" title="Караоке" aria-label="Караоке">${icon('karaoke', 20)}</button>
           <button class="stage-ico ${t && t.wave ? 'hidden' : ''}" id="smLyrics" data-action="lyrics-open" type="button" title="Текст песни" aria-label="Текст песни">${icon('lyrics', 20)}</button>
-          <button class="stage-ico ${t && t.wave ? 'hidden' : ''}" id="smScratch" data-action="scratch-open" type="button" title="Пластинка" aria-label="Пластинка">${icon('disc', 20)}</button>
+          
           <button class="stage-ico" id="smFull" data-action="stage-fullscreen" type="button" title="Во весь экран" aria-label="Во весь экран">${icon('expand', 20)}</button>
         </div>
       </div>
@@ -4280,161 +4280,6 @@ async function setMinusForTrack(trackId, instrumentalId, auto) {
   } catch (e) {
     toast(e.message || 'Не удалось назначить минус', 'error');
   }
-}
-
-// ============================================================ Скретч (пластинка)
-function scratchSetFilter(freq) {
-  if (!stageEq.filter || !stageEq.audioCtx) return;
-  try { stageEq.filter.frequency.setTargetAtTime(freq, stageEq.audioCtx.currentTime, 0.025); }
-  catch { try { stageEq.filter.frequency.value = freq; } catch { /* ignore */ } }
-}
-
-function openScratch() {
-  const t = P.currentId ? trackById(P.currentId) : null;
-  if (!t) { toast('Сначала включите трек', 'error'); return; }
-  if (t.wave) { toast('Для треков «Моей волны» пластинка пока недоступна'); return; }
-  const aid = currentAudioTrackId() || t.id;
-  if (S.scratch.buffer && S.scratch.buffer.id !== aid) { S.scratch.buffer = null; S.scratch.ready = false; }
-  ensureAnalyser();
-  openModal(`<div class="scratch-sheet">
-    <h3>${icon('disc', 18)} Пластинка</h3>
-    <div class="hint">Зажми пластинку и веди влево-вправо: влево — назад, вправо — вперёд. Скорость и фильтр меняются, как у вертушки. Отпустишь — трек продолжится с нового места.</div>
-    <div class="scratch-stage">
-      <div class="scratch-groove">
-        <div class="scratch-disc loading" id="scratchDisc" role="slider" aria-label="Пластинка: тяни влево-вправо" tabindex="0">
-          <div class="scratch-label">${esc((t.title || 'Spectra').slice(0, 26))}</div>
-          <div class="scratch-spindle"></div>
-        </div>
-      </div>
-    </div>
-    <div class="scratch-readout" id="scratchReadout">Позиция: ${fmtTime(audio.currentTime || 0)}</div>
-    <div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Закрыть</button></div>
-  </div>`);
-  S.modal = { type: 'scratch' };
-  prepareScratchBuffer();
-  const disc = document.getElementById('scratchDisc');
-  if (!disc) return;
-  disc.addEventListener('pointerdown', (ev) => {
-    ev.preventDefault();
-    try { disc.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
-    startScratch(ev.clientX, ev.timeStamp || performance.now());
-  });
-  disc.addEventListener('pointermove', (ev) => { if (S.scratch.active) moveScratch(ev.clientX, ev.timeStamp || performance.now()); });
-  const up = (ev) => { if (!S.scratch.active) return; try { disc.releasePointerCapture(ev.pointerId); } catch { /* ignore */ } finishScratch(); };
-  disc.addEventListener('pointerup', up);
-  disc.addEventListener('pointercancel', up);
-  disc.addEventListener('lostpointercapture', () => { if (S.scratch.active) finishScratch(); });
-}
-
-/** Декодирует текущий трек в AudioBuffer: дальше пластинка играет из памяти вперёд/назад. */
-async function prepareScratchBuffer() {
-  const s = S.scratch;
-  const at = trackById(currentAudioTrackId()) || (P.currentId ? trackById(P.currentId) : null);
-  if (!at) return;
-  if (s.buffer && s.buffer.id === at.id) {
-    s.ready = true; s.loading = false; s.error = '';
-    const d = document.getElementById('scratchDisc'); if (d) d.classList.remove('loading');
-    scratchStatus('Пластинка готова — тяни влево-вправо');
-    return;
-  }
-  const seq = ++s.prepareSeq;
-  s.ready = false; s.loading = true; s.error = '';
-  scratchStatus('Готовим звук для пластинки…');
-  try {
-    ensureAnalyser();
-    const ctx = stageEq.audioCtx;
-    if (!ctx) throw new Error('Web Audio недоступен');
-    const src = audio.currentSrc || trackSrc(at);
-    const res = await fetch(src, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const bytes = await res.arrayBuffer();
-    const buf = await new Promise((resolve, reject) => ctx.decodeAudioData(bytes, resolve, reject));
-    if (seq !== s.prepareSeq) return;
-    s.buffer = { id: at.id, buffer: buf };
-    s.ready = true; s.loading = false;
-    const d = document.getElementById('scratchDisc'); if (d) d.classList.remove('loading');
-    scratchStatus('Пластинка готова — тяни влево-вправо');
-  } catch (e) {
-    if (seq !== s.prepareSeq) return;
-    s.loading = false; s.ready = false; s.error = e && e.message ? e.message : String(e);
-    const d = document.getElementById('scratchDisc'); if (d) d.classList.remove('loading');
-    scratchStatus('Не удалось подготовить звук: ' + s.error);
-  }
-}
-
-function scratchStatus(text) {
-  const ro = document.getElementById('scratchReadout');
-  if (ro) ro.textContent = text;
-}
-
-function scratchClampPos(pos) {
-  const buf = S.scratch.buffer && S.scratch.buffer.buffer;
-  const max = buf ? Math.max(0, buf.duration - 0.03) : Math.max(0, (audio.duration || 0) - 0.03);
-  return Math.max(0, Math.min(max, pos));
-}
-
-function startScratch(x, ts) {
-  const s = S.scratch;
-  if (!s.ready || !s.buffer || !s.buffer.buffer) { scratchStatus(s.error ? ('Не готово: ' + s.error) : 'Пластинка ещё готовится…'); return; }
-  const ctx = stageEq.audioCtx;
-  if (!ctx) { scratchStatus('Web Audio недоступен'); return; }
-  const buf = s.buffer.buffer;
-  s.active = true;
-  s.anchor = Math.max(0, Math.min(buf.duration - 0.03, audio.currentTime || 0));
-  s.startX = x; s.lastX = x; s.lastAt = ts || performance.now();
-  s.pos = s.anchor; s.lastRate = 0;
-  s.wasPlaying = !audio.paused;
-  if (!audio.paused) audio.pause();
-  scratchSetFilter(520);
-  try {
-    const node = ctx.createBufferSource();
-    node.buffer = buf;
-    node.playbackRate.value = 0;
-    node.connect(stageEq.filter || ctx.destination);
-    node.start(0, s.anchor);
-    node.onended = () => { if (s.node === node) s.lastRate = 0; };
-    s.node = node;
-  } catch (e) {
-    s.active = false;
-    scratchStatus('Не удалось запустить пластинку: ' + (e && e.message ? e.message : e));
-    return;
-  }
-  const disc = document.getElementById('scratchDisc'); if (disc) disc.classList.add('scratched');
-  scratchStatus('Тяни: влево — назад, вправо — вперёд');
-}
-
-function moveScratch(x, ts) {
-  const s = S.scratch;
-  if (!s.active) return;
-  const now = ts || performance.now();
-  const dtSec = Math.max(0, now - s.lastAt) / 1000;
-  // сначала продвигаем позицию на скорость, которая была до этого движения
-  s.pos = scratchClampPos(s.pos + (s.lastRate || 0) * dtSec);
-  const dtMs = Math.max(1, now - s.lastAt);
-  const vx = (x - s.lastX) / dtMs; // px/мс
-  const rate = Math.max(-3, Math.min(3, vx * 4.5));
-  s.lastRate = rate;
-  s.lastAt = now; s.lastX = x;
-  if (s.node) { try { s.node.playbackRate.setValueAtTime(rate, stageEq.audioCtx.currentTime); } catch { try { s.node.playbackRate.value = rate; } catch { /* ignore */ } } }
-  scratchSetFilter(Math.max(280, Math.min(6000, 2200 - Math.abs(vx) * 1500)));
-  const disc = document.getElementById('scratchDisc'); if (disc) disc.style.transform = `rotate(${((s.pos - s.anchor) / Math.max(1, s.buffer && s.buffer.buffer ? s.buffer.buffer.duration : 1)) * 360}deg)`;
-  scratchStatus(`Позиция: ${fmtTime(s.pos)}${rate < -0.08 ? ' · назад' : rate > 0.08 ? ' · вперёд' : ' · пауза'}`);
-}
-
-function finishScratch() {
-  const s = S.scratch;
-  if (!s.active) return;
-  const now = performance.now();
-  s.pos = scratchClampPos(s.pos + (s.lastRate || 0) * Math.max(0, now - s.lastAt) / 1000);
-  s.active = false;
-  if (s.node) { try { s.node.onended = null; s.node.stop(); } catch { /* ignore */ } try { s.node.disconnect(); } catch { /* ignore */ } s.node = null; }
-  s.lastRate = 0;
-  try { audio.currentTime = s.pos; } catch { /* ignore */ }
-  scratchSetFilter(20000);
-  if (s.wasPlaying) audio.play().catch(() => {});
-  else audio.pause();
-  const disc = document.getElementById('scratchDisc'); if (disc) { disc.classList.remove('scratched'); disc.style.transform = ''; }
-  scratchStatus('Позиция: ' + fmtTime(s.pos));
 }
 
 /** На Android: если ПК доступен, тихо проверяем, не исправлен ли текст на сервере. */
@@ -5300,17 +5145,19 @@ async function nextTrack(auto = false) {
   };
   if (waveHere() && P.index >= P.queue.length - 1 && !S.wave.terminated) await waveFetchMore();
   let ni;
-  if (P.shuffle && P.queue.length > 1 && !waveHere()) {
-    // случайный трек без повторов до конца круга; пройденные индексы храним в истории,
-    // чтобы кнопка «назад» возвращала именно реально сыгранные треки, а не перемешивала заново
-    const hist = P.history || [];
-    const pool = [];
-    for (let i = 0; i < P.queue.length; i++) if (i !== P.index && !hist.includes(i)) pool.push(i);
-    if (!pool.length) {
-      P.history = [];
-      for (let i = 0; i < P.queue.length; i++) if (i !== P.index) pool.push(i);
-    }
-    ni = pool[Math.floor(Math.random() * pool.length)];
+  const shuffleHere = P.shuffle && !waveHere();
+  if (shuffleHere) {
+    if (!Array.isArray(P.history)) P.history = [];
+    if (!Array.isArray(P.shuffleFuture)) P.shuffleFuture = [];
+    if (P.queue.length > 1 && P.shuffleFuture.length) {
+      ni = P.shuffleFuture.pop();
+    } else if (P.queue.length > 1) {
+      const played = new Set([P.index, ...P.history, ...P.shuffleFuture]);
+      const pool = [];
+      for (let i = 0; i < P.queue.length; i++) if (!played.has(i)) pool.push(i);
+      if (!pool.length) { P.history = []; P.shuffleFuture = []; for (let i = 0; i < P.queue.length; i++) if (i !== P.index) pool.push(i); }
+      ni = pool.length ? pool[Math.floor(Math.random() * pool.length)] : P.index;
+    } else ni = P.index + 1;
   } else ni = P.index + 1;
   if (ni >= P.queue.length) {
     if (waveHere()) {
@@ -5322,16 +5169,17 @@ async function nextTrack(auto = false) {
     else if (!auto) ni = 0;
     else { P.playing = false; updatePlayerUI(); return; }
   }
-  if (P.shuffle && !waveHere()) { if (!Array.isArray(P.history)) P.history = []; P.history.push(P.index); if (P.history.length > 1000) P.history.shift(); }
+  if (shuffleHere) { if (!Array.isArray(P.history)) P.history = []; P.history.push(P.index); if (P.history.length > 1000) P.history.shift(); }
   P.index = ni;
   loadCurrent(true);
 }
 function prevTrack() {
   if (!P.queue.length) return;
   if (P.shuffle) {
+    if (!Array.isArray(P.shuffleFuture)) P.shuffleFuture = [];
     if (Array.isArray(P.history) && P.history.length) {
       const prev = P.history.pop();
-      if (prev >= 0 && prev < P.queue.length) { P.index = prev; loadCurrent(true); return; }
+      if (prev >= 0 && prev < P.queue.length) { P.shuffleFuture.push(P.index); P.index = prev; loadCurrent(true); return; }
     }
     try { audio.currentTime = 0; } catch { /* ignore */ }
     return;
@@ -6274,7 +6122,7 @@ async function handleAction(action, el, ev) {
     }
     case 'stage-prev': prevTrack(); break;
     case 'stage-next': nextTrack(false); break;
-    case 'stage-shuffle': if (S.wave.active) { toast('В «Моей волне» порядок треков задаёт Яндекс'); break; } P.shuffle = !P.shuffle; P.history = []; updatePlayerUI(); break;
+    case 'stage-shuffle': if (S.wave.active) { toast('В «Моей волне» порядок треков задаёт Яндекс'); break; } P.shuffle = !P.shuffle; P.history = []; P.shuffleFuture = []; updatePlayerUI(); break;
     case 'stage-repeat': P.repeat = P.repeat === 'off' ? 'all' : P.repeat === 'all' ? 'one' : 'off'; updatePlayerUI(); break;
     case 'stage-fav': if (P.currentId) await toggleFavorite(P.currentId); break;
     case 'stage-mute': audio.muted = !audio.muted; updatePlayerUI(); break;
@@ -6460,6 +6308,7 @@ async function handleAction(action, el, ev) {
     case 'android-update': downloadApkUpdate(); break;
     case 'check-apk-update': refreshAndroidApkInfo(); break;
     case 'update-check': await checkForUpdates(true); break;
+    case 'update-mute': try { localStorage.setItem('om_update_notifications', updateNotificationsEnabled() ? '0' : '1'); } catch { /* ignore */ } renderUpdateNotice(); if (S.view === 'settings') renderView(); toast(updateNotificationsEnabled() ? 'Уведомления об обновлениях включены' : 'Уведомления об обновлениях отключены'); break;
     case 'update-dismiss': try { localStorage.setItem('om_update_dismissed', el.dataset.version || ''); } catch { /* ignore */ } renderUpdateNotice(); break;
     case 'android-github-update': downloadGithubUpdate(); break;
     case 'use-server': { S.android.serverUrl = el.dataset.url; localStorage.setItem('om_server', S.android.serverUrl); const inp = $('#serverUrlInput'); if (inp) inp.value = S.android.serverUrl; toast('Выбран сервер: ' + el.dataset.url); refreshAndroidApkInfo(); break; }
@@ -6484,7 +6333,6 @@ async function handleAction(action, el, ev) {
     case 'lyrics-editor-align': saveLyricsEditor(true); break;
     case 'lyrics-editor-reset': resetLyricsEditor(); break;
     case 'karaoke-open': openKaraoke(); break;
-    case 'scratch-open': openScratch(); break;
     case 'karaoke-minus-picker': openMinusPicker(); break;
     case 'set-minus-auto': setMinusForTrack(S.modal?.trackId, null, true); break;
     case 'set-minus-off': setMinusForTrack(S.modal?.trackId, null, false); break;
@@ -6506,7 +6354,7 @@ async function handleAction(action, el, ev) {
     case 'report-send': await sendErrorReport(); break;
     case 'open-reports': await openReportsModal(); break;
     case 'stop-sync': { S.android.sync.abort = true; try { NATIVE.cancelDownloads(); } catch { /* ignore */ } toast('Останавливаем синхронизацию…'); break; }
-    case 'play-queue': { const i = Number(el.dataset.index); if (P.queue[i] && trackById(P.queue[i])) { P.index = i; P.history = []; loadCurrent(true); } break; }
+    case 'play-queue': { const i = Number(el.dataset.index); if (P.queue[i] && trackById(P.queue[i])) { P.index = i; P.history = []; P.shuffleFuture = []; loadCurrent(true); } break; }
     default: break;
   }
 }
@@ -6616,9 +6464,10 @@ function bindEvents() {
   const swipePrevTrack = () => {
     if (!P.queue.length) return;
     if (P.shuffle) {
+      if (!Array.isArray(P.shuffleFuture)) P.shuffleFuture = [];
       if (Array.isArray(P.history) && P.history.length) {
         const prev = P.history.pop();
-        if (prev >= 0 && prev < P.queue.length) { P.index = prev; loadCurrent(true); return; }
+        if (prev >= 0 && prev < P.queue.length) { P.shuffleFuture.push(P.index); P.index = prev; loadCurrent(true); return; }
       }
       try { audio.currentTime = 0; } catch { /* ignore */ }
       return;
@@ -6667,7 +6516,7 @@ function bindEvents() {
   $('#btnQueue').innerHTML = icon('queue', 19);
   $('#btnPrev').addEventListener('click', prevTrack);
   $('#btnNext').addEventListener('click', () => nextTrack(false));
-  $('#btnShuffle').addEventListener('click', () => { if (S.wave.active) { toast('В «Моей волне» порядок треков задаёт Яндекс'); return; } P.shuffle = !P.shuffle; P.history = []; updatePlayerUI(); toast(P.shuffle ? 'Перемешивание включено' : 'Перемешивание выключено'); });
+  $('#btnShuffle').addEventListener('click', () => { if (S.wave.active) { toast('В «Моей волне» порядок треков задаёт Яндекс'); return; } P.shuffle = !P.shuffle; P.history = []; P.shuffleFuture = []; updatePlayerUI(); toast(P.shuffle ? 'Перемешивание включено' : 'Перемешивание выключено'); });
   $('#btnRepeat').addEventListener('click', () => { P.repeat = P.repeat === 'off' ? 'all' : P.repeat === 'all' ? 'one' : 'off'; updatePlayerUI(); });
   const seek = $('#seek');
   seek.addEventListener('pointerdown', () => { P.seeking = true; });
@@ -6738,7 +6587,7 @@ function bindEvents() {
       ev.target.style.setProperty('--p', val + '%');
       return;
     }
-    if (ev.target.id !== 'rainVolume') return;
+    if (ev.target.id !== 'rainVolume' && ev.target.id !== 'ambientVolMenu') return;
     const v = Math.max(0, Math.min(1, Number(ev.target.value) / 100));
     S.rain.volume = v;
     try { localStorage.setItem('om_rain_vol', String(v)); } catch { /* ignore */ }
@@ -6746,7 +6595,8 @@ function bindEvents() {
     if (ambientAudio) ambientAudio.volume = v;
     if (rainSound.gain) { try { rainSound.gain.gain.value = v; } catch { /* ignore */ } }
     const lab = document.getElementById('rainVolLabel'); if (lab) lab.textContent = Math.round(v * 100) + '%';
-    ev.target.style.setProperty('--p', Math.round(v * 100) + '%');
+    const mlab = document.getElementById('ambientVolMenuValue'); if (mlab) mlab.textContent = Math.round(v * 100) + '%';
+    for (const sid of ['rainVolume', 'ambientVolMenu']) { const el = document.getElementById(sid); if (el) { el.value = Math.round(v * 100); el.style.setProperty('--p', Math.round(v * 100) + '%'); } }
   });
   // Долгое нажатие на кнопку эмбиента открывает выбор; короткое — включает/выключает.
   document.addEventListener('pointerdown', (ev) => {
