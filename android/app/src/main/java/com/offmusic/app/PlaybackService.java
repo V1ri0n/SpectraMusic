@@ -283,8 +283,10 @@ public class PlaybackService extends Service {
         String repeat = info != null ? info.optString("repeat", "off") : "off";
         boolean favorite = info != null && info.optBoolean("favorite", false);
         String repeatLabel = "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл";
-        b.addAction(new Notification.Action.Builder(R.drawable.ic_media_repeat, repeatLabel, commandPI("repeat", 5)).build());
-        b.addAction(new Notification.Action.Builder(R.drawable.ic_media_like, favorite ? "Убрать лайк" : "Нравится", commandPI("like", 6)).build());
+        int repeatIcon = "one".equals(repeat) ? R.drawable.ic_repeat_one : "all".equals(repeat) ? R.drawable.ic_repeat_all : R.drawable.ic_repeat_off;
+        int likeIcon = favorite ? R.drawable.ic_media_like : R.drawable.ic_like_outline;
+        b.addAction(new Notification.Action.Builder(repeatIcon, repeatLabel, commandPI("repeat", 5)).build());
+        b.addAction(new Notification.Action.Builder(likeIcon, favorite ? "Убрать лайк" : "Нравится", commandPI("like", 6)).build());
         try {
             b.setStyle(new Notification.MediaStyle().setMediaSession(mediaSession.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
         } catch (Exception ignored) { }
@@ -337,8 +339,10 @@ public class PlaybackService extends Service {
                 boolean favorite = info != null && info.optBoolean("favorite", false);
                 PlaybackState.Builder psb = new PlaybackState.Builder().setActions(actions)
                         .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, safePos, playing ? 1f : 0f, SystemClock.elapsedRealtime());
-                psb.addCustomAction(new PlaybackState.CustomAction.Builder("com.offmusic.app.action.REPEAT", "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл", R.drawable.ic_media_repeat).build());
-                psb.addCustomAction(new PlaybackState.CustomAction.Builder("com.offmusic.app.action.LIKE", favorite ? "Убрать лайк" : "Нравится", R.drawable.ic_media_like).build());
+                int repeatIcon2 = "one".equals(repeat) ? R.drawable.ic_repeat_one : "all".equals(repeat) ? R.drawable.ic_repeat_all : R.drawable.ic_repeat_off;
+                int likeIcon2 = favorite ? R.drawable.ic_media_like : R.drawable.ic_like_outline;
+                psb.addCustomAction(new PlaybackState.CustomAction.Builder("com.offmusic.app.action.REPEAT", "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл", repeatIcon2).build());
+                psb.addCustomAction(new PlaybackState.CustomAction.Builder("com.offmusic.app.action.LIKE", favorite ? "Убрать лайк" : "Нравится", likeIcon2).build());
                 enhanced = psb.build();
                 if (enhanced != null && enhanced.getCustomActions() != null && enhanced.getCustomActions().size() == 2) {
                     mediaSession.setPlaybackState(enhanced);
