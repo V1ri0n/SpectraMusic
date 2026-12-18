@@ -8,6 +8,9 @@ import android.app.Service;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -45,6 +48,8 @@ public class PlaybackService extends Service {
     private MediaSession mediaSession;
     private String lastCover = "";
     private Bitmap lastArt = null;
+    private Bitmap defaultArt = null;
+    private static final java.util.ArrayList<String> pendingCommands = new java.util.ArrayList<>();
 
     /** Обновить метаданные/состояние из JS. Если сервис ещё не запущен — просто запомнить. */
     public static void setInfo(String json) {
@@ -56,6 +61,17 @@ public class PlaybackService extends Service {
     private static void dispatch(String cmd) {
         CommandListener l = listener;
         if (l != null) { try { l.onMediaCommand(cmd); } catch (Exception ignored) { } }
+        else if (cmd != null && !cmd.startsWith("btlog:")) {
+            synchronized (pendingCommands) { pendingCommands.add(cmd); if (pendingCommands.size() > 20) pendingCommands.remove(0); }
+        }
+    }
+    /** Set listener and deliver keys/buttons that arrived while WebView was not attached. */
+    public static void setCommandListener(CommandListener l) {
+        listener = l;
+        if (l == null) return;
+        java.util.ArrayList<String> copy;
+        synchronized (pendingCommands) { copy = new java.util.ArrayList<>(pendingCommands); pendingCommands.clear(); }
+        for (String c : copy) { try { l.onMediaCommand(c); } catch (Exception ignored) { } }
     }
 
     /** Публичный вход для BroadcastReceiver команд уведомления. */
@@ -213,6 +229,19 @@ public class PlaybackService extends Service {
         } catch (Throwable t) { return null; }
     }
 
+    /** Neutral artwork for tracks without a cover, so the island does not show the app logo twice. */
+    private Bitmap defaultArtwork() {
+        if (defaultArt != null) return defaultArt;
+        try {
+            Bitmap bmp = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bmp); c.drawColor(Color.rgb(24, 24, 24));
+            Drawable d = getDrawable(R.drawable.ic_stat_music);
+            if (d != null) { d.setTint(0xFFE8B900); d.setBounds(156,156,356,356); d.draw(c); }
+            defaultArt = bmp;
+        } catch (Throwable t) { defaultArt = null; }
+        return defaultArt;
+    }
+
     private Notification buildNotification() {
         JSONObject info = latestInfo;
         String title = "Spectra Music", artist = "", album = "", cover = "";
@@ -237,12 +266,18 @@ public class PlaybackService extends Service {
                 .setShowWhen(false)
                 .setOngoing(playing);
         Bitmap art = loadArtwork(cover);
+        if (art == null) art = defaultArtwork();
         if (art != null) b.setLargeIcon(art);
         b.addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous, "Предыдущий", commandPI("prev", 1)).build());
         // Разные requestCode для play и pause: иначе на некоторых прошивках (Android 13–17)
         // PendingIntent с FLAG_UPDATE_CURRENT продолжает присылать старую команду.
         b.addAction(new Notification.Action.Builder(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Пауза" : "Играть", commandPI(playing ? "pause" : "play", playing ? 2 : 4)).build());
         b.addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next, "Следующий", commandPI("next", 3)).build());
+        String repeat = info != null ? info.optString("repeat", "off") : "off";
+        boolean favorite = info != null && info.optBoolean("favorite", false);
+        String repeatLabel = "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл";
+        b.addAction(new Notification.Action.Builder(R.drawable.ic_media_repeat, repeatLabel, commandPI("repeat", 5)).build());
+        b.addAction(new Notification.Action.Builder(R.drawable.ic_media_like, favorite ? "Убрать лайк" : "Нравится", commandPI("like", 6)).build());
         try {
             b.setStyle(new Notification.MediaStyle().setMediaSession(mediaSession.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
         } catch (Exception ignored) { }
@@ -278,6 +313,7 @@ public class PlaybackService extends Service {
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, safeDur);
             Bitmap art = loadArtwork(cover);
+            if (art == null) art = defaultArtwork();
             if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
             mediaSession.setMetadata(mb.build());
             long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE

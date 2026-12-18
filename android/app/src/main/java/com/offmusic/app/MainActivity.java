@@ -145,11 +145,11 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new Bridge(), "AndroidHost");
         // Команды с медиа-плашки/экрана блокировки (prev/play/pause/next/seek) → в JS-плеер
-        PlaybackService.listener = command -> runOnUiThread(() -> {
+        PlaybackService.setCommandListener(command -> runOnUiThread(() -> {
             try {
                 if (webView != null) webView.evaluateJavascript("window.__omNative && window.__omNative.onMediaCommand && window.__omNative.onMediaCommand(" + JSONObject.quote(command == null ? "" : command) + ");", null);
             } catch (Exception ignored) { }
-        });
+        }));
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
