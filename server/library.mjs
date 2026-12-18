@@ -174,7 +174,7 @@ export class Library {
     const base = path.basename(filePath, path.extname(filePath));
     const tags = common.artist ? String(common.artist).trim() : '';
     const artists = Array.isArray(common.artists) && common.artists.length ? common.artists : (tags ? tags.split(/\s*[,;]\s*/).filter(Boolean) : []);
-    const title = String(common.title || '').trim() || base;
+    let title = String(common.title || '').trim() || base;
     const trackNo = common.track?.no ?? null;
     const discNo = common.disk?.no ?? null;
     const year = common.year ?? null;
@@ -182,6 +182,7 @@ export class Library {
     let cover = null;
     try { cover = await this.coverForParsed(common, filePath); } catch { cover = null; }
     const prev = this.data.tracks[id];
+    if (prev && prev.titleOverride) title = prev.titleOverride;
     const note = this.noteSources.get(path.resolve(filePath).toLowerCase());
     const out = {
       title,
@@ -284,7 +285,8 @@ export class Library {
   publicTrack(t) {
     const _ext = path.extname(t.path).slice(1).toLowerCase();
     return {
-      id: t.id, title: t.title, artist: t.artist, artists: t.artists, album: t.album, albumArtist: t.albumArtist,
+      id: t.id, title: t.icon ? (t.icon + ' ' + t.title) : t.title, rawTitle: t.title, icon: t.icon || '', metaUpdatedAt: t.metaUpdatedAt || 0,
+      artist: t.artist, artists: t.artists, album: t.album, albumArtist: t.albumArtist,
       trackNo: t.trackNo, discNo: t.discNo, year: t.year, genre: t.genre, duration: t.duration,
       bitrate: t.bitrate, sampleRate: t.sampleRate, codec: t.codec, size: t.size, cover: t.cover || null,
       favorite: !!t.favorite, source: t.source || 'local', sourceUrl: t.sourceUrl || '',
@@ -294,6 +296,7 @@ export class Library {
       rel: t.rel, ext: _ext,
       // для m4a: moov в начале файла (true) или в конце (false — Android сыграет через blob без ошибки media-пайплайна)
       faststart: _ext === 'm4a' ? mp4MoovFirst(t.path) : true,
+      trimStart: Number(t.trimStart) || 0, trimEnd: Number(t.trimEnd) || 0,
     };
   }
 
@@ -390,18 +393,91 @@ export class Library {
 
   createPlaylist(name) {
     const n = String(name || '').trim() || 'Новый плейлист';
-    const pl = { id: shortId(Date.now() + ':' + Math.random(), 12), name: n, createdAt: Date.now(), trackIds: [] };
+    const pl = { id: shortId(Date.now() + ':' + Math.random(), 12), name: n, createdAt: Date.now(), metaUpdatedAt: Date.now(), icon: '', trackIds: [] };
     this.data.playlists.push(pl);
     this.scheduleSave();
     return pl;
   }
 
-  renamePlaylist(id, name) {
+  setPlaylistMeta(id, { name, icon } = {}, opts = {}) {
     const pl = this.data.playlists.find((p) => p.id === id);
     if (!pl) return null;
-    pl.name = String(name || '').trim() || pl.name;
+    if (name !== undefined) { const n = String(name || '').trim().slice(0, 80); if (n) pl.name = n; }
+    if (icon !== undefined) pl.icon = String(icon || '').trim().slice(0, 16);
+    pl.metaUpdatedAt = Number(opts.timestamp) || Date.now();
     this.scheduleSave();
     return pl;
+  }
+
+  renamePlaylist(id, name) { return this.setPlaylistMeta(id, { name }); }
+
+  setTrackMeta(id, { title, icon } = {}, opts = {}) {
+    const t = this.data.tracks[id];
+    if (!t) return null;
+    if (title !== undefined) {
+      const n = String(title || '').trim().slice(0, 200);
+      if (n) { t.title = n; t.titleOverride = n; }
+    }
+    if (icon !== undefined) t.icon = String(icon || '').trim().slice(0, 16);
+    t.metaUpdatedAt = Number(opts.timestamp) || Date.now();
+    this.scheduleSave();
+    return this.publicTrack(t);
+  }
+
+  setTrackTrim(id, start, end) {
+    const t = this.data.tracks[id];
+    if (!t) return null;
+    const dur = Number(t.duration) || 0;
+    let a = Number(start) || 0, b = Number(end) || 0;
+    if (!a && !b) { delete t.trimStart; delete t.trimEnd; this.scheduleSave(); return this.publicTrack(t); }
+    a = Math.max(0, a);
+    if (b > 0 && dur > 0) b = Math.min(b, dur);
+    if (b > 0 && b <= a + 0.25) b = dur > a + 0.5 ? dur : 0;
+    if (b > 0 && b <= a) throw new Error('Конец обрезки должен быть больше начала');
+    if (dur > 0 && a >= dur) a = Math.max(0, dur - 0.5);
+    t.trimStart = a; t.trimEnd = b;
+    if (t.trimStart < 0.01) delete t.trimStart;
+    if (!t.trimEnd) delete t.trimEnd;
+    this.scheduleSave();
+    return this.publicTrack(t);
+  }
+
+  deleteTrack(id) {
+    const t = this.data.tracks[id];
+    if (!t) return false;
+    try {
+      if (t.path && fs.existsSync(t.path)) {
+        const trashDir = path.join(this.dataDir, 'trash');
+        fs.mkdirSync(trashDir, { recursive: true });
+        const target = path.join(trashDir, Date.now() + ' - ' + path.basename(t.path));
+        try { fs.renameSync(t.path, target); } catch { fs.copyFileSync(t.path, target); try { fs.unlinkSync(t.path); } catch { /* ignore */ } }
+      }
+    } catch (e) { console.error('[library] delete track file:', e.message); }
+    delete this.data.tracks[id];
+    for (const pl of this.data.playlists) if (Array.isArray(pl.trackIds)) pl.trackIds = pl.trackIds.filter((x) => x !== id);
+    this.saveNow();
+    return true;
+  }
+
+  applySyncedMeta(payload = {}) {
+    let tracks = 0, playlists = 0;
+    for (const x of Array.isArray(payload.tracks) ? payload.tracks : []) {
+      const t = this.data.tracks[x && x.id]; if (!t) continue;
+      const ts = Number(x.metaUpdatedAt) || 0;
+      if (ts > (Number(t.metaUpdatedAt) || 0)) {
+        this.setTrackMeta(t.id, { title: x.rawTitle !== undefined ? x.rawTitle : x.title, icon: x.icon || '' }, { timestamp: ts });
+        tracks++;
+      }
+    }
+    for (const x of Array.isArray(payload.playlists) ? payload.playlists : []) {
+      const pl = this.data.playlists.find((p) => p.id === (x && x.id)); if (!pl) continue;
+      const ts = Number(x.metaUpdatedAt) || 0;
+      if (ts > (Number(pl.metaUpdatedAt) || 0)) {
+        this.setPlaylistMeta(pl.id, { name: x.name, icon: x.icon || '' }, { timestamp: ts });
+        playlists++;
+      }
+    }
+    return { tracks, playlists };
   }
 
   deletePlaylist(id) {

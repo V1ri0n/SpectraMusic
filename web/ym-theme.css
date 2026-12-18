@@ -1304,3 +1304,14 @@ body.karaoke-on #view .stage > *:not(.stage-eq):not(.stage-vignette) { visibilit
 .ambient-vol-menu span { flex: 0 0 38px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 #sidePlaylists .side-pl { flex: 0 0 auto; }
+
+/* Playlist emoji icon + permanent autodownload subscriptions. */
+.pl-emoji { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; flex: none; font-size: 1.05em; line-height: 1; }
+.autodl-section { margin-top: 22px; }
+.autodl-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.autodl-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 13px; background: rgba(128,128,128,.09); }
+.autodl-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.autodl-info b { font-size: 13px; }
+.autodl-info span { font-size: 11.5px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.autodl-info small { font-size: 11px; opacity: .65; }
+@media (max-width: 700px) { .autodl-row { flex-wrap: wrap; } .autodl-info { flex-basis: 100%; } }

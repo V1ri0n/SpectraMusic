@@ -278,6 +278,7 @@ export class DownloadManager {
       '--embed-thumbnail', '--add-metadata',
       '--ffmpeg-location', path.dirname(this.ffmpeg),
       '-o', outputTemplate,
+      '--download-archive', path.join(this.library.dataDir, 'yt-dlp-archive.txt'),
       '--print-to-file', 'after_move:filepath', outFile,
     ];
     if (!playlist) args.push('--no-playlist');
@@ -298,7 +299,11 @@ export class DownloadManager {
       const fb = findNewestAudio(root, job.startedAt - 5000);
       if (fb) files = [fb];
     }
-    if (!files.length) throw ytdlpError || new Error('yt-dlp завершился, но файл не найден');
+    if (!files.length) {
+      if (ytdlpError) throw ytdlpError;
+      // yt-dlp archive skipped everything: the subscription is up to date, not an error.
+      job.trackIds = []; job.warning = 'Новых треков нет'; return;
+    }
     // каждый скачанный трек получает источник youtube и попадает в библиотеку
     const trackIds = [];
     for (const f of files) {

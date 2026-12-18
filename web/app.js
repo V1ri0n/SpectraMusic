@@ -142,6 +142,7 @@ const S = {
   ytQuery: '',
   yxQuery: '',
   linkUrl: '',
+  autoDownloads: [], autoUrl: '', autoInterval: 60,
   ytBusy: false,
   yxBusy: false,
   yandexStatus: null,
@@ -530,27 +531,31 @@ const albumKey = (t) => `${t.artist || ''}||${t.album || ''}`;
 const albumLabel = (t) => t.album || 'Без альбома';
 
 // ============================================================ рендер: каркас
+function playlistIconHtml(pl, size = 15) { return pl && pl.icon ? `<span class="pl-emoji" aria-hidden="true">${esc(pl.icon)}</span>` : icon('list', size); }
 function renderNav() {
   const count = S.library.tracks.length;
   const items = [
     { id: 'tracks', label: 'Медиатека', icon: 'library', badge: count || '' },
-    { id: 'yandex', label: 'Яндекс и волна', icon: 'wave' },
+  ];
+  if (!IS_ANDROID) items.push({ id: 'yandex', label: 'Яндекс и волна', icon: 'wave' });
+  items.push(
     { id: 'favorites', label: 'Избранное', icon: 'heart' },
+    { id: 'playlists', label: 'Плейлисты', icon: 'list' },
     { id: 'artists', label: 'Артисты', icon: 'users' },
     { id: 'albums', label: 'Альбомы', icon: 'disc' },
-  ];
+  );
   if (!IS_ANDROID) items.push({ id: 'game', label: 'Игровая', icon: 'game' });
   if (!IS_ANDROID) items.push({ id: 'downloads', label: 'Загрузки', icon: 'download', badge: (S.jobs.filter((j) => ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status)).length) || '' });
   else items.push({ id: 'downloads', label: 'Скачать с YouTube', icon: 'download', badge: ((S.android.remoteJobs || []).filter((j) => ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status)).length) || '' });
   items.push({ id: 'stats', label: 'Статистика', icon: 'stats' });
   items.push({ id: 'sync', label: 'Синхронизация', icon: 'sync' });
   items.push({ id: 'settings', label: 'Настройки', icon: 'settings' });
-  const activeParent = { artist: 'artists', album: 'albums', playlist: '', lyricsManager: 'settings', yartist: 'yandex', yalbum: 'yandex', yplaylist: 'yandex', ysimilar: 'yandex' }[S.view] ?? S.view;
+  const activeParent = { artist: 'artists', album: 'albums', playlist: 'playlists', lyricsManager: 'settings', yartist: 'yandex', yalbum: 'yandex', yplaylist: 'yandex', ysimilar: 'yandex' }[S.view] ?? S.view;
   $('#nav').innerHTML = items.map((it) => `<button class="nav-item ${activeParent === it.id ? 'active' : ''}" data-action="nav" data-view="${it.id}" type="button">${icon(it.icon, 19)}<span>${it.label}</span>${it.badge ? `<span class="nav-badge">${it.badge}</span>` : ''}</button>`).join('');
   // плейлисты в сайдбаре
   const pls = S.library.playlists || [];
   $('#sidePlaylists').innerHTML = pls.length
-    ? pls.map((p) => `<button class="side-pl ${S.view === 'playlist' && S.detail === p.id ? 'active' : ''}" data-action="go-playlist" data-id="${esc(p.id)}" type="button">${icon('list', 15)}<span>${esc(p.name)}</span></button>`).join('')
+    ? pls.map((p) => `<button class="side-pl ${S.view === 'playlist' && S.detail === p.id ? 'active' : ''}" data-action="go-playlist" data-id="${esc(p.id)}" type="button">${playlistIconHtml(p, 15)}<span>${esc(p.name)}</span></button>`).join('')
     : `<div class="side-empty">Пока пусто. Создайте плейлист — в него можно собирать треки из медиатеки.</div>`;
   $('#brandSub').textContent = IS_ANDROID ? 'на телефоне' : (S.state?.deviceName || 'музыка на диске');
 }
@@ -1371,7 +1376,7 @@ function viewLibrary(favoritesOnly) {
     const favCount = S.library.tracks.filter((t) => t.favorite).length;
     const plsHtml = pls.map((p) => {
       const ids = p.trackIds.filter((id) => trackById(id)); const first = ids.length ? trackById(ids[0]) : null;
-      return `<button class="mcol-pl" data-action="play-playlist" data-id="${esc(p.id)}" type="button">${first ? coverHtml(first.cover, 'mcol-pl-cover', 0, first.id) : `<span class="ph mcol-pl-cover">${icon('list', 22)}</span>`}<span class="mcol-pl-text"><b>${esc(p.name)}</b><small>${ids.length} ${plural(ids.length, 'трек', 'трека', 'треков')}</small></span>${icon('next', 18)}</button>`;
+      return `<button class="mcol-pl" data-action="play-playlist" data-id="${esc(p.id)}" type="button">${first ? coverHtml(first.cover, 'mcol-pl-cover', 0, first.id) : `<span class="ph mcol-pl-cover">${playlistIconHtml(p, 22)}</span>`}<span class="mcol-pl-text"><b>${esc(p.name)}</b><small>${ids.length} ${plural(ids.length, 'трек', 'трека', 'треков')}</small></span>${icon('next', 18)}</button>`;
     }).join('');
     colHero = `<div class="mcol-hero">
       <div class="mcol-top"><h1>Коллекция</h1><button class="icon-btn" data-action="mobile-search" type="button" aria-label="Поиск">${icon('search', 22)}</button></div>
@@ -1831,6 +1836,16 @@ function viewYandexSimilar(id) {
     ${yandexTrackList(list, 'Похожих треков не найдено')}`;
 }
 
+function autoDownloadsPanelHtml() {
+  const items = S.autoDownloads || [];
+  const sel = Number(S.autoInterval) || 60;
+  const opts = [[15, 'каждые 15 минут'], [60, 'каждый час'], [360, 'каждые 6 часов'], [720, 'каждые 12 часов'], [1440, 'раз в сутки']];
+  const options = opts.map(([v, label]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${label}</option>`).join('');
+  const fmtNext = (v) => v ? new Date(v).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  const list = items.length ? `<div class="autodl-list">${items.map((x) => `<div class="autodl-row"><div class="autodl-info"><b>${esc(x.name || 'YouTube')}</b><span>${esc(x.url)}</span><small>Проверка: каждые ${x.intervalMinutes < 60 ? x.intervalMinutes + ' мин' : (x.intervalMinutes % 60 ? Math.round(x.intervalMinutes / 60 * 10) / 10 + ' ч' : x.intervalMinutes / 60 + ' ч')} · следующая: ${fmtNext(x.nextAt)}${x.lastError ? ' · ошибка: ' + esc(x.lastError) : ''}</small></div><button class="ghost-btn small-btn" data-action="autodl-run" data-id="${esc(x.id)}" type="button">${icon('sync', 15)}Сейчас</button><button class="icon-btn small" data-action="autodl-remove" data-id="${esc(x.id)}" type="button" title="Убрать из автозагрузки">${icon('x', 15)}</button></div>`).join('')}</div>` : '';
+  return `<div class="section autodl-section"><div class="section-head"><h2>${icon('sync', 18)} Постоянные ссылки</h2></div><div class="hint" style="margin-top:0">Добавьте ссылку на YouTube-плейлист — приложение само проверяет его по выбранному интервалу и скачивает только новые треки. Уже скачанные треки не загружаются повторно.</div><div class="dl-search-row"><input class="input" id="autoUrl" placeholder="https://www.youtube.com/playlist?list=…" value="${esc(S.autoUrl || '')}" autocomplete="off" spellcheck="false"><select class="input" id="autoInterval" style="max-width:185px">${options}</select><button class="primary-btn" data-action="autodl-add" type="button">${icon('plus', 16)}Добавить</button></div>${list}</div>`;
+}
+
 function viewDownloads() {
   const tab = S.dlTab;
   const tabs = `<div class="dl-tabs"><button class="dl-tab ${tab === 'youtube' ? 'active' : ''}" data-action="dl-tab" data-tab="youtube">${icon('yt', 17)}YouTube</button><button class="dl-tab ${tab === 'yandex' ? 'active' : ''}" data-action="dl-tab" data-tab="yandex">${icon('music', 16)}Яндекс Музыка</button><button class="dl-tab ${tab === 'link' ? 'active' : ''}" data-action="dl-tab" data-tab="link">${icon('link', 16)}Ссылка</button></div>`;
@@ -1860,6 +1875,7 @@ function viewDownloads() {
   const active = S.dlStats ? (S.dlStats.active + S.dlStats.queued) : S.jobs.filter((j) => ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status)).length;
   return `<div class="page-head"><div class="ph-text"><div class="kicker">Пополняем фонотеку</div><h1>Загрузки</h1><div class="page-sub">Треки сохраняются на диск в папку музыки и сразу попадают в медиатеку</div></div></div>
     ${tabs}${panel}
+    ${autoDownloadsPanelHtml()}
     <div class="section"><div class="section-head"><h2>Очередь и история${active ? ` · ${active} в работе` : ''}</h2></div><div class="jobs" id="jobsList">${jobsListHtml()}</div></div>`;
 }
 
@@ -3522,6 +3538,23 @@ function loadCurrent(autoPlay = true) {
   highlightPlayingRows();
   if (t.wave) waveMaybePrefetch();
   if (!IS_ANDROID) { /* no-op */ } else { /* android no media session */ }
+}
+let trimEndBusy = false;
+function applyTrimStartBoundary() {
+  const t = P.currentId ? trackById(P.currentId) : null;
+  const start = Number(t && t.trimStart) || 0;
+  if (start > 0.01 && audio.readyState >= 1 && audio.currentTime < start - 0.15) { try { audio.currentTime = start; } catch { /* ignore */ } }
+}
+function enforceTrimEnd() {
+  const t = P.currentId ? trackById(P.currentId) : null;
+  const end = Number(t && t.trimEnd) || 0;
+  if (!end || trimEndBusy || audio.paused) return;
+  if (audio.currentTime >= end - 0.05) {
+    trimEndBusy = true;
+    try { audio.pause(); } catch { /* ignore */ }
+    try { onEnded(); } catch { /* ignore */ }
+    setTimeout(() => { trimEndBusy = false; }, 400);
+  }
 }
 function currentViewPlaybackContext() {
   if (S.view === 'favorites') return 'Лайки';
@@ -5349,6 +5382,7 @@ async function refreshState(opts = {}) {
     const st = await api('/api/state');
     const wasScanning = S.state?.scanning;
     S.state = st;
+    if (Array.isArray(st.autoDownloads)) S.autoDownloads = st.autoDownloads;
     renderUpdateNotice();
     if (st.pinSet !== undefined) { /* noop */ }
     const active = st.downloads?.active || 0;
@@ -5417,8 +5451,31 @@ function openTrackMenu(id, playlistId) {
     <div class="menu-list">${pls.map((p) => `<button class="menu-item" data-action="add-to-playlist" data-id="${esc(p.id)}" data-track="${esc(id)}" type="button">${icon('list', 16)}${esc(p.name)}</button>`).join('') || '<div class="muted" style="padding:4px 12px;font-size:13px">Плейлистов пока нет</div>'}
       <button class="menu-item" data-action="new-playlist" data-track="${esc(id)}" type="button">${icon('plus', 16)}Новый плейлист…</button></div>
     ${playlistId ? `<div class="menu-sep"></div><button class="menu-item" data-action="remove-from-playlist" data-id="${esc(playlistId)}" data-track="${esc(id)}" type="button">${icon('trash', 16)}Убрать из этого плейлиста</button>` : ''}
+    <div class="menu-sep"></div><div class="menu-label">Трек</div>
+    <button class="menu-item" data-action="edit-track" data-id="${esc(id)}" type="button">${icon('edit', 16)}Название и иконка…</button>
+    ${!IS_ANDROID ? `<button class="menu-item" data-action="trim-track" data-id="${esc(id)}" type="button">${icon('edit', 16)}Обрезать трек…</button><button class="menu-item" data-action="delete-track" data-id="${esc(id)}" type="button">${icon('trash', 16)}Удалить трек</button>` : ''}
     ${t.sourceUrl ? `<div class="menu-sep"></div><button class="menu-item" data-action="open-url" data-url="${esc(t.sourceUrl)}" type="button">${icon('external', 16)}Открыть источник</button>` : ''}
     <div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Закрыть</button></div>`);
+}
+
+function openTrackEditModal(id) {
+  const t = trackById(id); if (!t) return;
+  S.modal = { type: 'edit-track', id };
+  openModal(`<h3>${icon('edit', 18)} Название и иконка трека</h3><div class="field"><label for="editTrackTitle">Название</label><input class="input" id="editTrackTitle" value="${esc(t.rawTitle || t.title)}" maxlength="200" autocomplete="off"></div><div class="field"><label for="editTrackIcon">Иконка (эмодзи, можно оставить пустой)</label><input class="input" id="editTrackIcon" value="${esc(t.icon || '')}" maxlength="8" placeholder="🎵" autocomplete="off"></div><div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Отмена</button><button class="primary-btn small-btn" data-action="edit-track-submit" data-id="${esc(id)}" type="button">Сохранить</button></div>`);
+  setTimeout(() => { const inp = document.getElementById('editTrackTitle'); if (inp) { inp.focus(); try { inp.select(); } catch { /* ignore */ } } }, 60);
+}
+
+function openTrackTrimModal(id) {
+  const t = trackById(id); if (!t) return;
+  S.modal = { type: 'trim-track', id };
+  const dur = Number(t.duration) || 0;
+  openModal(`<h3>${icon('edit', 18)} Обрезка трека</h3><div class="hint" style="margin-top:0">Файл не изменяется: начало и конец сохраняются как настройки, обрезку можно сбросить в любой момент. Длительность: ${fmtTime(dur)}.</div><div class="field"><label for="trimStartInput">Начало, секунд</label><input class="input" id="trimStartInput" type="number" min="0" step="0.1" value="${Number(t.trimStart) || 0}" inputmode="decimal"></div><div class="field"><label for="trimEndInput">Конец, секунд (0 — до конца трека)</label><input class="input" id="trimEndInput" type="number" min="0" step="0.1" value="${Number(t.trimEnd) || 0}" inputmode="decimal"></div><div class="modal-actions"><button class="ghost-btn small-btn" data-action="trim-track-reset" data-id="${esc(id)}" type="button">Сбросить обрезку</button><button class="ghost-btn small-btn" data-action="modal-close" type="button">Отмена</button><button class="primary-btn small-btn" data-action="trim-track-save" data-id="${esc(id)}" type="button">Сохранить</button></div>`);
+}
+
+function openTrackDeleteModal(id) {
+  const t = trackById(id); if (!t) return;
+  S.modal = { type: 'delete-track', id };
+  openModal(`<h3>${icon('trash', 18)} Удалить трек?</h3><div class="hint" style="margin-top:0">«${esc(t.title)}» будет убран из медиатеки и всех плейлистов, а файл перемещён в корзину Spectra Music. Отменить удаление можно, вернув файл из папки trash.</div><div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Отмена</button><button class="primary-btn small-btn" data-action="delete-track-confirm" data-id="${esc(id)}" type="button">${icon('trash', 16)}Удалить</button></div>`);
 }
 
 function openNewPlaylistModal(trackId) {
@@ -6019,6 +6076,14 @@ async function startSync(opts = {}) {
   Object.assign(A.sync, { active: true, phase: 'manifest', done: 0, total: 0, current: '', currentProgress: 0, bytes: 0, error: '', abort: false });
   if (S.view === 'sync') renderView();
   try {
+    // Last-write-wins: send phone-side edits (title/icon/playlist icon/name) before pulling the fresh manifest.
+    const localMeta = {
+      tracks: ((A.manifest && A.manifest.tracks) || []).filter((t) => Number(t.metaUpdatedAt) > 0).map((t) => ({ id: t.id, rawTitle: t.rawTitle !== undefined ? t.rawTitle : t.title, title: t.title, icon: t.icon || '', metaUpdatedAt: Number(t.metaUpdatedAt) || 0 })),
+      playlists: ((A.manifest && A.manifest.playlists) || []).filter((p) => Number(p.metaUpdatedAt) > 0).map((p) => ({ id: p.id, name: p.name, icon: p.icon || '', metaUpdatedAt: Number(p.metaUpdatedAt) || 0 })),
+    };
+    if (localMeta.tracks.length || localMeta.playlists.length) {
+      await androidFetch('/api/sync/meta', { method: 'POST', body: localMeta, timeout: 15000 });
+    }
     const manifest = await androidFetch('/api/sync/manifest', { timeout: 20000 });
     if (!manifest || !Array.isArray(manifest.tracks)) throw new Error('Сервер вернул неверный ответ');
     A.manifest = { name: manifest.name, version: manifest.version, generatedAt: manifest.generatedAt, tracks: manifest.tracks, playlists: manifest.playlists || [] };
@@ -6269,20 +6334,51 @@ async function handleAction(action, el, ev) {
     case 'rename-playlist': {
       const pl = (S.library.playlists || []).find((p) => p.id === id); if (!pl) break;
       S.modal = { type: 'rename-playlist', id };
-      openModal(`<h3>${icon('edit', 18)} Переименовать плейлист</h3><div class="field"><label for="renamePlaylistName">Название плейлиста</label><input class="input" id="renamePlaylistName" value="${esc(pl.name)}" maxlength="80" autocomplete="off"></div><div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Отмена</button><button class="primary-btn small-btn" data-action="rename-playlist-submit" data-id="${esc(id)}" type="button">Сохранить</button></div>`);
+      openModal(`<h3>${icon('edit', 18)} Изменить плейлист</h3><div class="field"><label for="renamePlaylistName">Название плейлиста</label><input class="input" id="renamePlaylistName" value="${esc(pl.name)}" maxlength="80" autocomplete="off"></div><div class="field"><label for="renamePlaylistIcon">Иконка (эмодзи, можно оставить пустой)</label><input class="input" id="renamePlaylistIcon" value="${esc(pl.icon || '')}" maxlength="8" placeholder="🎵" autocomplete="off"></div><div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Отмена</button><button class="primary-btn small-btn" data-action="rename-playlist-submit" data-id="${esc(id)}" type="button">Сохранить</button></div>`);
       setTimeout(() => { const inp = document.getElementById('renamePlaylistName'); if (inp) { inp.focus(); try { inp.select(); } catch { /* ignore */ } } }, 60);
       break;
     }
     case 'rename-playlist-submit': {
-      const name = $('#renamePlaylistName')?.value.trim(); if (!name) break;
+      const name = $('#renamePlaylistName')?.value.trim(); const iconVal = ($('#renamePlaylistIcon')?.value || '').trim().slice(0, 8); if (!name) break;
       if (IS_ANDROID) {
         const m = S.android.manifest;
         const pl = (m && m.playlists || []).find((p) => p.id === id) || (S.library.playlists || []).find((p) => p.id === id);
-        if (pl) pl.name = name;
+        if (pl) { pl.name = name; pl.icon = iconVal; pl.metaUpdatedAt = Date.now(); }
         if (m) { S.library.playlists = m.playlists || []; try { localStorage.setItem('om_manifest', JSON.stringify(m)); } catch { /* ignore */ } }
-        closeModal(); renderAll(); toast('Плейлист переименован', 'ok'); break;
+        closeModal(); renderAll(); toast('Плейлист обновлён', 'ok'); break;
       }
-      try { await api(`/api/playlists/${id}`, { method: 'PATCH', body: { name } }); closeModal(); await refreshLibrary(); toast('Плейлист переименован', 'ok'); } catch (e) { toast(e.message, 'error'); }
+      try { await api(`/api/playlists/${id}`, { method: 'PATCH', body: { name, icon: iconVal } }); closeModal(); await refreshLibrary(); toast('Плейлист обновлён', 'ok'); } catch (e) { toast(e.message, 'error'); }
+      break;
+    }
+    case 'edit-track': openTrackEditModal(id); break;
+    case 'edit-track-submit': {
+      const title = ($('#editTrackTitle')?.value || '').trim(); const iconVal = ($('#editTrackIcon')?.value || '').trim().slice(0, 8); if (!title) break;
+      if (IS_ANDROID) {
+        const m = S.android.manifest; const mt = (m && m.tracks || []).find((x) => x.id === id); if (!mt) break;
+        mt.rawTitle = title; mt.icon = iconVal; mt.title = iconVal ? (iconVal + ' ' + title) : title; mt.metaUpdatedAt = Date.now();
+        try { localStorage.setItem('om_manifest', JSON.stringify(m)); } catch { /* ignore */ }
+        const lt = trackById(id); if (lt) Object.assign(lt, { title: mt.title, rawTitle: title, icon: iconVal, metaUpdatedAt: mt.metaUpdatedAt });
+        closeModal(); renderAll(); toast('Трек обновлён', 'ok'); break;
+      }
+      try { await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { title, icon: iconVal } }); closeModal(); await refreshLibrary(); toast('Трек обновлён', 'ok'); } catch (e) { toast(e.message, 'error'); }
+      break;
+    }
+    case 'trim-track': openTrackTrimModal(id); break;
+    case 'trim-track-save': {
+      const startVal = Number($('#trimStartInput')?.value) || 0, endVal = Number($('#trimEndInput')?.value) || 0;
+      try { await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { trimStart: startVal, trimEnd: endVal } }); closeModal(); await refreshLibrary(); toast('Настройки обрезки сохранены', 'ok'); } catch (e) { toast(e.message, 'error'); }
+      break;
+    }
+    case 'trim-track-reset': { try { await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { trimStart: 0, trimEnd: 0 } }); closeModal(); await refreshLibrary(); toast('Обрезка сброшена', 'ok'); } catch (e) { toast(e.message, 'error'); } break; }
+    case 'delete-track': openTrackDeleteModal(id); break;
+    case 'delete-track-confirm': {
+      try {
+        await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        closeModal();
+        if (P.currentId === id) { try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch { /* ignore */ } P.currentId = null; }
+        P.queue = (P.queue || []).filter((x) => x !== id);
+        await refreshLibrary(); toast('Трек удалён', 'ok');
+      } catch (e) { toast(e.message, 'error'); }
       break;
     }
     case 'delete-playlist': {
@@ -6308,6 +6404,20 @@ async function handleAction(action, el, ev) {
       if (!url) { toast('Вставьте ссылку'); break; }
       await addDownload({ source: 'auto', url }, 'Добавлено в очередь загрузок');
       S.linkUrl = ''; renderView();
+      break;
+    }
+    case 'autodl-add': {
+      const url = ($('#autoUrl')?.value || S.autoUrl || '').trim(); const interval = Number($('#autoInterval')?.value) || S.autoInterval || 60;
+      if (!url) { toast('Вставьте ссылку на YouTube-плейлист'); break; }
+      try { const r = await api('/api/autodownloads', { method: 'POST', body: { url, intervalMinutes: interval }, timeout: 30000 }); S.autoDownloads = r.items || []; S.autoUrl = ''; renderView(); toast('Постоянная ссылка добавлена', 'ok'); pollDownloads(); } catch (e) { toast(e.message, 'error'); }
+      break;
+    }
+    case 'autodl-remove': {
+      try { await api(`/api/autodownloads/${encodeURIComponent(id)}`, { method: 'DELETE' }); const r = await api('/api/autodownloads', { timeout: 15000 }); S.autoDownloads = r.items || []; renderView(); toast('Ссылка удалена из автозагрузки'); } catch (e) { toast(e.message, 'error'); }
+      break;
+    }
+    case 'autodl-run': {
+      try { await api(`/api/autodownloads/${encodeURIComponent(id)}/run`, { method: 'POST', body: {} }); toast('Проверка запущена'); pollDownloads(); } catch (e) { toast(e.message, 'error'); }
       break;
     }
     case 'job-cancel': { try { await api(`/api/downloads/${id}/cancel`, { method: 'POST', body: {} }); pollDownloads(); } catch (e) { toast(e.message, 'error'); } break; }
@@ -6411,6 +6521,8 @@ function bindEvents() {
     else if (t.id === 'ytQuery') S.ytQuery = t.value;
     else if (t.id === 'yxQuery') S.yxQuery = t.value;
     else if (t.id === 'linkUrl') S.linkUrl = t.value;
+    else if (t.id === 'autoUrl') S.autoUrl = t.value;
+    else if (t.id === 'autoInterval') S.autoInterval = Number(t.value) || 60;
     else if (t.id === 'serverUrlInput') S.android.serverUrl = t.value.trim();
     else if (t.id === 'syncPinInput') S.android.pin = t.value.trim();
     else if (t.id === 'stageSeek') { const dur = audio.duration || 0; const val = Number(t.value) / 1000; t.style.setProperty('--p', (val * 100).toFixed(1) + '%'); if (dur > 0) { audio.currentTime = val * dur; const stc = document.getElementById('stageTimeCur'); if (stc) stc.textContent = fmtTime(val * dur); } }
@@ -6573,6 +6685,9 @@ function bindEvents() {
   audio.addEventListener('timeupdate', updateSeekUI);
   audio.addEventListener('durationchange', updateSeekUI);
   audio.addEventListener('loadedmetadata', updateSeekUI);
+  audio.addEventListener('loadedmetadata', applyTrimStartBoundary);
+  audio.addEventListener('play', applyTrimStartBoundary);
+  audio.addEventListener('timeupdate', enforceTrimEnd);
   audio.addEventListener('ended', onEnded);
   audio.addEventListener('seeked', () => { if (IS_ANDROID) scheduleAndroidMediaUpdate(); });
   audio.addEventListener('error', () => {

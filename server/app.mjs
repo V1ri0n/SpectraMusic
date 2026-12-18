@@ -551,6 +551,25 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
   }
 
   const saveCfg = () => { try { saveConfig(dataDir, cfg); } catch (e) { console.error('[config]', e.message); } };
+  if (!Array.isArray(cfg.autoDownloads)) cfg.autoDownloads = [];
+  function enqueueAutoDownload(sub) {
+    const dup = downloads.jobs.find((j) => j.source === 'youtube' && j.url === sub.url && ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status));
+    if (dup) return dup;
+    const job = downloads.enqueue({ source: 'youtube', type: 'url', url: sub.url, playlist: isPlaylistUrl(sub.url), title: sub.name || sub.url, via: 'auto' });
+    sub.lastRunAt = Date.now(); sub.nextAt = sub.lastRunAt + Math.max(5, Number(sub.intervalMinutes) || 60) * 60000; sub.lastJobId = job.id; sub.lastError = '';
+    saveCfg();
+    return job;
+  }
+  function checkAutoDownloads() {
+    const now = Date.now();
+    for (const sub of cfg.autoDownloads) {
+      if (!sub || sub.enabled === false || !isYoutubeUrl(sub.url)) continue;
+      if (sub.nextAt && sub.nextAt > now) continue;
+      try { enqueueAutoDownload(sub); } catch (e) { sub.lastError = e.message || String(e); }
+    }
+  }
+  const autoDownloadTimer = setInterval(checkAutoDownloads, 30000); autoDownloadTimer.unref?.();
+  setTimeout(checkAutoDownloads, 4000).unref?.();
 
   let scanning = false;
   async function startScan(opts = {}) {
@@ -597,6 +616,7 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
       scanning: !!(scanning || library.scanStatus.running),
       dataDir,
       apk: apkInfo(),
+      autoDownloads: Array.isArray(cfg.autoDownloads) ? cfg.autoDownloads : [],
       downloads: { active: downloads.list().filter((j) => ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status)).length },
     };
   }
@@ -749,6 +769,25 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
         lyricsMisses.delete(id);
         return sendJson(res, 200, { ok: true });
       }
+      if (seg.length === 3 && method === 'PATCH') {
+        const body = (await readJsonBody(req)) || {};
+        let track = library.getTrack(id);
+        if (!track) return sendJson(res, 404, { error: 'Трек не найден' });
+        if (Object.prototype.hasOwnProperty.call(body, 'title') || Object.prototype.hasOwnProperty.call(body, 'icon')) {
+          track = library.setTrackMeta(id, { title: body.title, icon: body.icon });
+          const raw = library.getTrack(id); if (raw) raw.metaUpdatedAt = Number(body.metaUpdatedAt) || Date.now();
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'trimStart') || Object.prototype.hasOwnProperty.call(body, 'trimEnd')) {
+          try { library.setTrackTrim(id, body.trimStart, body.trimEnd); } catch (e) { throw new HttpError(400, e.message || String(e)); }
+        }
+        library.saveNow();
+        return sendJson(res, 200, { track: library.publicTrack(library.getTrack(id)) });
+      }
+      if (seg.length === 3 && method === 'DELETE') {
+        if (!library.getTrack(id)) return sendJson(res, 404, { error: 'Трек не найден' });
+        library.deleteTrack(id);
+        return sendJson(res, 200, { ok: true });
+      }
       if (seg[3] === 'instrumental' && method === 'POST') {
         const t = library.getTrack(id);
         if (!t) return sendJson(res, 404, { error: 'Трек не найден' });
@@ -768,6 +807,22 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
       if (!job) return sendJson(res, 404, { error: 'Задание синхронизации не найдено' });
       return sendJson(res, 200, { job: publicAlignJob(job) });
     }
+    if (p === '/api/autodownloads' && method === 'GET') return sendJson(res, 200, { items: cfg.autoDownloads });
+    if (p === '/api/autodownloads' && method === 'POST') {
+      const body = (await readJsonBody(req)) || {};
+      const url = String(body.url || '').trim();
+      if (!isYoutubeUrl(url)) throw new HttpError(400, 'Пока поддерживаются только ссылки YouTube');
+      const interval = Math.max(5, Math.round(Number(body.intervalMinutes) || 60));
+      const sub = { id: 'ad' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url, name: isPlaylistUrl(url) ? 'YouTube-плейлист' : 'YouTube', intervalMinutes: interval, enabled: true, createdAt: Date.now(), nextAt: 0, lastRunAt: 0, lastJobId: '', lastError: '' };
+      cfg.autoDownloads.push(sub); saveCfg(); setTimeout(checkAutoDownloads, 50);
+      return sendJson(res, 201, { item: sub, items: cfg.autoDownloads });
+    }
+    if (seg[0] === 'api' && seg[1] === 'autodownloads' && seg[2]) {
+      const i = cfg.autoDownloads.findIndex((x) => x.id === seg[2]);
+      if (i < 0) return sendJson(res, 404, { error: 'Ссылка не найдена' });
+      if (seg.length === 3 && method === 'DELETE') { cfg.autoDownloads.splice(i, 1); saveCfg(); return sendJson(res, 200, { ok: true }); }
+      if (seg[3] === 'run' && method === 'POST') { cfg.autoDownloads[i].nextAt = 0; try { enqueueAutoDownload(cfg.autoDownloads[i]); } catch (e) { cfg.autoDownloads[i].lastError = e.message || String(e); throw new HttpError(400, e.message || String(e)); } return sendJson(res, 200, { item: cfg.autoDownloads[i] }); }
+    }
     if (p === '/api/stats' && method === 'GET') return sendJson(res, 200, library.statsPayload());
 
     // -------- Плейлисты --------
@@ -779,7 +834,7 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
       const id = seg[2];
       if (seg.length === 3 && method === 'PATCH') {
         const body = await readJsonBody(req);
-        const pl = library.renamePlaylist(id, body.name);
+        const pl = library.setPlaylistMeta(id, { name: body.name, icon: body.icon });
         if (!pl) return sendJson(res, 404, { error: 'Плейлист не найден' });
         return sendJson(res, 200, { playlist: pl });
       }
@@ -1202,6 +1257,12 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
     }
 
     // -------- Синхронизация (доступна по LAN с PIN, если задан) --------
+    if (p === '/api/sync/meta' && method === 'POST') {
+      const body = (await readJsonBody(req)) || {};
+      const metaRes = library.applySyncedMeta(body);
+      library.saveNow();
+      return sendJson(res, 200, { ok: true, ...metaRes });
+    }
     if (p === '/api/sync/manifest' && method === 'GET') {
       const manifest = library.syncManifest();
       // для несовместимых с Android WebView FLAC-в-MP4 треков сообщаем телефону MP3-вариант
@@ -1338,7 +1399,7 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
 
   return {
     cfg, library, downloads, yandex, wave, runtime, server, startScan, statePayload, shutdown,
-    async close() { try { udp?.close(); } catch { /* ignore */ } await new Promise((r) => server.close(r)); library.saveNow(); },
+    async close() { try { clearInterval(autoDownloadTimer); } catch { /* ignore */ } try { udp?.close(); } catch { /* ignore */ } await new Promise((r) => server.close(r)); library.saveNow(); },
   };
 }
 
