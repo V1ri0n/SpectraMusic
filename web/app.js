@@ -3808,7 +3808,10 @@ function viewStage() {
     <div class="stage-top stage-chrome">
       <button class="stage-back" data-action="stage-back" type="button" title="Назад (Esc)">${icon('left', 18)}<span>Медиатека</span></button>
       <div class="stage-brand">Spectra Music</div>
-      <button class="stage-ico" id="stageFull" data-action="stage-fullscreen" type="button" title="Во весь экран" aria-label="Во весь экран">${icon('expand', 20)}</button>
+      <div class="stage-top-right">
+        <button class="stage-ico" id="stageMore" data-action="track-menu" data-id="${t ? esc(t.id) : ''}" type="button" title="Меню трека" aria-label="Меню трека" ${t ? '' : 'disabled'}>${icon('more', 20)}</button>
+        <button class="stage-ico" id="stageFull" data-action="stage-fullscreen" type="button" title="Во весь экран" aria-label="Во весь экран">${icon('expand', 20)}</button>
+      </div>
     </div>
     <div class="stage-center">
       <div id="stageCover" class="cover stage-cover" data-tid="${t ? esc(t.id) : ''}" style="--h:${hashHue(t ? t.id : 'spectra')}">${coverInner}</div>
@@ -3839,6 +3842,7 @@ function viewStage() {
         <button class="stage-ico sm-back" data-action="stage-back" type="button" title="Назад" aria-label="Назад">${icon('left', 20)}</button>
         <div class="sm-context">${esc(contextLabel)}</div>
         <div class="sm-top-actions">
+          <button class="stage-ico" id="smMore" data-action="track-menu" data-id="${t ? esc(t.id) : ''}" type="button" title="Меню трека" aria-label="Меню трека" ${t ? '' : 'disabled'}>${icon('more', 20)}</button>
           <button class="stage-ico ${t && t.wave ? 'hidden' : ''}" id="smKaraoke" data-action="karaoke-open" type="button" title="Караоке" aria-label="Караоке">${icon('karaoke', 20)}</button>
           <button class="stage-ico ${t && t.wave ? 'hidden' : ''}" id="smLyrics" data-action="lyrics-open" type="button" title="Текст песни" aria-label="Текст песни">${icon('lyrics', 20)}</button>
           
@@ -5453,7 +5457,7 @@ function openTrackMenu(id, playlistId) {
     ${playlistId ? `<div class="menu-sep"></div><button class="menu-item" data-action="remove-from-playlist" data-id="${esc(playlistId)}" data-track="${esc(id)}" type="button">${icon('trash', 16)}Убрать из этого плейлиста</button>` : ''}
     <div class="menu-sep"></div><div class="menu-label">Трек</div>
     <button class="menu-item" data-action="edit-track" data-id="${esc(id)}" type="button">${icon('edit', 16)}Название и иконка…</button>
-    ${!IS_ANDROID ? `<button class="menu-item" data-action="trim-track" data-id="${esc(id)}" type="button">${icon('edit', 16)}Обрезать трек…</button><button class="menu-item" data-action="delete-track" data-id="${esc(id)}" type="button">${icon('trash', 16)}Удалить трек</button>` : ''}
+    <button class="menu-item" data-action="trim-track" data-id="${esc(id)}" type="button">${icon('edit', 16)}Обрезать трек…</button><button class="menu-item" data-action="delete-track" data-id="${esc(id)}" type="button">${icon('trash', 16)}Удалить трек</button>
     ${t.sourceUrl ? `<div class="menu-sep"></div><button class="menu-item" data-action="open-url" data-url="${esc(t.sourceUrl)}" type="button">${icon('external', 16)}Открыть источник</button>` : ''}
     <div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Закрыть</button></div>`);
 }
@@ -5649,6 +5653,7 @@ function pushAndroidMediaInfo() {
       id: P.currentId || '', title: t ? t.title : '', artist: t ? t.artist : '', album: t ? (t.album || '') : '',
       cover: t && t.cover ? t.cover : '', duration: Number(dur || 0), position: Number(audio.currentTime || 0),
       playing: !audio.paused && !!P.currentId,
+      repeat: P.repeat || 'off', favorite: t ? (t.wave ? !!t.waveLiked : !!t.favorite) : false,
     }));
   } catch { /* ignore */ }
 }
@@ -5711,6 +5716,8 @@ window.__omNative = {
       else if (c === 'pause') audio.pause();
       else if (c === 'next') nextTrack(true);
       else if (c === 'prev') prevTrack();
+      else if (c === 'repeat') { P.repeat = P.repeat === 'off' ? 'all' : P.repeat === 'all' ? 'one' : 'off'; updatePlayerUI(); toast(P.repeat === 'one' ? 'Повтор: один трек' : P.repeat === 'all' ? 'Повтор: все' : 'Повтор: выкл'); }
+      else if (c === 'like') { if (P.currentId) { Promise.resolve(toggleFavorite(P.currentId)).then(() => { try { pushAndroidMediaInfo(); } catch { /* ignore */ } scheduleAndroidMediaUpdate(); }).catch(() => {}); } }
       else if (c.indexOf('seek:') === 0) { const ms = Number(c.slice(5)); if (isFinite(ms)) audio.currentTime = Math.max(0, ms / 1000); }
       else if (c.indexOf('btlog:') === 0) { logAndroidError('bt', c.slice(6)); }
     } catch { /* ignore */ }
@@ -6078,7 +6085,7 @@ async function startSync(opts = {}) {
   try {
     // Last-write-wins: send phone-side edits (title/icon/playlist icon/name) before pulling the fresh manifest.
     const localMeta = {
-      tracks: ((A.manifest && A.manifest.tracks) || []).filter((t) => Number(t.metaUpdatedAt) > 0).map((t) => ({ id: t.id, rawTitle: t.rawTitle !== undefined ? t.rawTitle : t.title, title: t.title, icon: t.icon || '', metaUpdatedAt: Number(t.metaUpdatedAt) || 0 })),
+      tracks: ((A.manifest && A.manifest.tracks) || []).filter((t) => Number(t.metaUpdatedAt) > 0).map((t) => ({ id: t.id, rawTitle: t.rawTitle !== undefined ? t.rawTitle : t.title, title: t.title, icon: t.icon || '', trimStart: Number(t.trimStart) || 0, trimEnd: Number(t.trimEnd) || 0, metaUpdatedAt: Number(t.metaUpdatedAt) || 0 })),
       playlists: ((A.manifest && A.manifest.playlists) || []).filter((p) => Number(p.metaUpdatedAt) > 0).map((p) => ({ id: p.id, name: p.name, icon: p.icon || '', metaUpdatedAt: Number(p.metaUpdatedAt) || 0 })),
     };
     if (localMeta.tracks.length || localMeta.playlists.length) {
@@ -6365,13 +6372,47 @@ async function handleAction(action, el, ev) {
     }
     case 'trim-track': openTrackTrimModal(id); break;
     case 'trim-track-save': {
-      const startVal = Number($('#trimStartInput')?.value) || 0, endVal = Number($('#trimEndInput')?.value) || 0;
+      const startVal = Math.max(0, Number($('#trimStartInput')?.value) || 0), endVal = Math.max(0, Number($('#trimEndInput')?.value) || 0);
+      if (IS_ANDROID) {
+        const m = S.android.manifest; const mt = (m && m.tracks || []).find((x) => x.id === id); if (!mt) break;
+        const dur = Number(mt.duration) || 0; let a = startVal, b = endVal;
+        if (b > 0 && dur > 0) b = Math.min(b, dur);
+        if (dur > 0) a = Math.min(a, Math.max(0, dur - 0.5));
+        if (b > 0 && b <= a + 0.25) { toast('Конец обрезки должен быть больше начала', 'error'); break; }
+        mt.trimStart = a; mt.trimEnd = b; mt.metaUpdatedAt = Date.now();
+        const lt = trackById(id); if (lt) { lt.trimStart = a; lt.trimEnd = b; lt.metaUpdatedAt = mt.metaUpdatedAt; }
+        try { localStorage.setItem('om_manifest', JSON.stringify(m)); } catch { /* ignore */ }
+        closeModal(); renderAll(); toast('Обрезка сохранена — синхронизируется с ПК', 'ok'); break;
+      }
       try { await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { trimStart: startVal, trimEnd: endVal } }); closeModal(); await refreshLibrary(); toast('Настройки обрезки сохранены', 'ok'); } catch (e) { toast(e.message, 'error'); }
       break;
     }
-    case 'trim-track-reset': { try { await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { trimStart: 0, trimEnd: 0 } }); closeModal(); await refreshLibrary(); toast('Обрезка сброшена', 'ok'); } catch (e) { toast(e.message, 'error'); } break; }
+    case 'trim-track-reset': {
+      if (IS_ANDROID) {
+        const m = S.android.manifest; const mt = (m && m.tracks || []).find((x) => x.id === id); if (!mt) break;
+        mt.trimStart = 0; mt.trimEnd = 0; mt.metaUpdatedAt = Date.now();
+        const lt = trackById(id); if (lt) { lt.trimStart = 0; lt.trimEnd = 0; lt.metaUpdatedAt = mt.metaUpdatedAt; }
+        try { localStorage.setItem('om_manifest', JSON.stringify(m)); } catch { /* ignore */ }
+        closeModal(); renderAll(); toast('Обрезка сброшена', 'ok'); break;
+      }
+      try { await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { trimStart: 0, trimEnd: 0 } }); closeModal(); await refreshLibrary(); toast('Обрезка сброшена', 'ok'); } catch (e) { toast(e.message, 'error'); } break;
+    }
     case 'delete-track': openTrackDeleteModal(id); break;
     case 'delete-track-confirm': {
+      if (IS_ANDROID) {
+        if (!S.android.serverUrl) { toast('Для удаления нужна связь с компьютером', 'error'); break; }
+        try { await androidFetch(`/api/tracks/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: 15000 }); }
+        catch (e) { toast('Не удалось удалить на ПК: ' + (e.message || e), 'error'); break; }
+        try { NATIVE.deleteTrack(id); } catch { /* ignore */ }
+        delete S.android.local.tracks[id]; if (S.android.local.sizes) delete S.android.local.sizes[id];
+        const m = S.android.manifest;
+        if (m) { m.tracks = (m.tracks || []).filter((x) => x.id !== id); m.playlists = (m.playlists || []).map((p) => ({ ...p, trackIds: (p.trackIds || []).filter((x) => x !== id) })); try { localStorage.setItem('om_manifest', JSON.stringify(m)); } catch { /* ignore */ } }
+        if (m) S.library.playlists = m.playlists || [];
+        closeModal();
+        if (P.currentId === id) { try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch { /* ignore */ } P.currentId = null; }
+        P.queue = (P.queue || []).filter((x) => x !== id);
+        rebuildAndroidLibrary(); rebuildTrackMap(); renderAll(); toast('Трек удалён', 'ok'); break;
+      }
       try {
         await api(`/api/tracks/${encodeURIComponent(id)}`, { method: 'DELETE' });
         closeModal();

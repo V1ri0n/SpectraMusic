@@ -466,6 +466,8 @@ export class Library {
       const ts = Number(x.metaUpdatedAt) || 0;
       if (ts > (Number(t.metaUpdatedAt) || 0)) {
         this.setTrackMeta(t.id, { title: x.rawTitle !== undefined ? x.rawTitle : x.title, icon: x.icon || '' }, { timestamp: ts });
+        if (x.trimStart !== undefined || x.trimEnd !== undefined) { try { this.setTrackTrim(t.id, x.trimStart, x.trimEnd); } catch { /* ignore invalid trim */ } }
+        t.metaUpdatedAt = ts;
         tracks++;
       }
     }

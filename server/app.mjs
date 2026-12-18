@@ -779,6 +779,7 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
         }
         if (Object.prototype.hasOwnProperty.call(body, 'trimStart') || Object.prototype.hasOwnProperty.call(body, 'trimEnd')) {
           try { library.setTrackTrim(id, body.trimStart, body.trimEnd); } catch (e) { throw new HttpError(400, e.message || String(e)); }
+          const raw = library.getTrack(id); if (raw) raw.metaUpdatedAt = Number(body.metaUpdatedAt) || Date.now();
         }
         library.saveNow();
         return sendJson(res, 200, { track: library.publicTrack(library.getTrack(id)) });
@@ -1312,7 +1313,7 @@ export async function createApp({ dataDir, webDir = DEFAULT_WEB_DIR, startDiscov
       const isLocal = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
       if (p.startsWith('/api/')) {
         if (!isLocal) {
-          const allowed = p === '/api/ping' || p === '/api/apk' || p === '/api/report' || p === '/api/remote/youtube' || p === '/api/remote/downloads' || p === '/api/stats' || p === '/api/search/lyrics' || (p.startsWith('/api/tracks/') && (p.endsWith('/listen') || p.endsWith('/lyrics') || p.endsWith('/lyrics/align') || p.endsWith('/lyrics/manual') || p.endsWith('/instrumental'))) || p.startsWith('/api/lyrics-align/') || p.startsWith('/api/sync/') || p.startsWith('/api/wave/') || p.startsWith('/api/yandex/') || p.startsWith('/api/cover/');
+          const allowed = p === '/api/ping' || p === '/api/apk' || p === '/api/report' || p === '/api/remote/youtube' || p === '/api/remote/downloads' || p === '/api/stats' || p === '/api/search/lyrics' || (p.startsWith('/api/tracks/') && (p.endsWith('/listen') || p.endsWith('/lyrics') || p.endsWith('/lyrics/align') || p.endsWith('/lyrics/manual') || p.endsWith('/instrumental') || method === 'DELETE')) || p.startsWith('/api/lyrics-align/') || p.startsWith('/api/sync/') || p.startsWith('/api/wave/') || p.startsWith('/api/yandex/') || p.startsWith('/api/cover/');
           if (!allowed) return sendJson(res, 403, { error: 'Доступно только на этом компьютере' });
           if (cfg.pin && String(req.headers['x-offmusic-pin'] || url.searchParams.get('pin') || '') !== cfg.pin) {
             return sendJson(res, 401, { error: 'Нужен PIN синхронизации', code: 'PIN_REQUIRED' });

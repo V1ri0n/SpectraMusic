@@ -12,6 +12,7 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -119,6 +120,7 @@ public class PlaybackService extends Service {
                 @Override public void onSkipToPrevious() { dispatch("prev"); }
                 @Override public void onSeekTo(long pos) { dispatch("seek:" + pos); }
                 @Override public void onStop() { dispatch("pause"); }
+                @Override public void onCustomAction(String action, Bundle extras) { if (action != null) dispatch(action); }
                 @Override public boolean onMediaButtonEvent(Intent intent) {
                     // Явная обработка кнопок наушников: одно нажатие — play/pause (toggle),
                     // двойное/тройное обычно приходит как NEXT/PREVIOUS — их тоже ловим.
@@ -228,7 +230,9 @@ public class PlaybackService extends Service {
         }
         if (title == null || title.trim().isEmpty()) title = "Spectra Music";
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
-        b.setSmallIcon(R.drawable.ic_stat_spectra)
+        String repeat = info != null ? info.optString("repeat", "off") : "off";
+        boolean favorite = info != null && info.optBoolean("favorite", false);
+        b.setSmallIcon(R.drawable.ic_stat_music)
                 .setContentTitle(title)
                 .setContentText(artist)
                 .setSubText(album)
@@ -243,6 +247,9 @@ public class PlaybackService extends Service {
         // PendingIntent с FLAG_UPDATE_CURRENT продолжает присылать старую команду.
         b.addAction(new Notification.Action.Builder(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Пауза" : "Играть", commandPI(playing ? "pause" : "play", playing ? 2 : 4)).build());
         b.addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next, "Следующий", commandPI("next", 3)).build());
+        String repeatLabel = "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл";
+        b.addAction(new Notification.Action.Builder(R.drawable.ic_media_repeat, repeatLabel, commandPI("repeat", 5)).build());
+        b.addAction(new Notification.Action.Builder(R.drawable.ic_media_like, favorite ? "Убрать лайк" : "Нравится", commandPI("like", 6)).build());
         try {
             b.setStyle(new Notification.MediaStyle().setMediaSession(mediaSession.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
         } catch (Exception ignored) { }
@@ -283,9 +290,15 @@ public class PlaybackService extends Service {
             long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                     | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                     | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_STOP;
-            mediaSession.setPlaybackState(new PlaybackState.Builder().setActions(actions)
-                    .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, safePos, playing ? 1f : 0f, SystemClock.elapsedRealtime())
-                    .build());
+            String repeat = info != null ? info.optString("repeat", "off") : "off";
+            boolean favorite = info != null && info.optBoolean("favorite", false);
+            PlaybackState.Builder psb = new PlaybackState.Builder().setActions(actions)
+                    .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, safePos, playing ? 1f : 0f, SystemClock.elapsedRealtime());
+            try {
+                psb.addCustomAction(new PlaybackState.CustomAction.Builder("repeat", "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл", R.drawable.ic_media_repeat).build());
+                psb.addCustomAction(new PlaybackState.CustomAction.Builder("like", favorite ? "Убрать лайк" : "Нравится", R.drawable.ic_media_like).build());
+            } catch (Exception ignored) { }
+            mediaSession.setPlaybackState(psb.build());
         } catch (Exception ignored) { }
         try {
             if (isRunning) {
