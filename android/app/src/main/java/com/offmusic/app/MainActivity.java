@@ -702,6 +702,7 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        @JavascriptInterface public String playbackDebug() { try { return PlaybackService.getPlaybackDebug(); } catch (Throwable t) { return "debug-error " + t; } }
         @JavascriptInterface
         public void setSystemBarsTheme(final String color, final boolean lightBackground) {
             int parsed = Color.BLACK;

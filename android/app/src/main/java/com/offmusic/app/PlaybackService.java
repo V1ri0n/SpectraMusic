@@ -15,6 +15,7 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -41,6 +42,8 @@ public class PlaybackService extends Service {
     public static volatile boolean isRunning = false;
     private static volatile PlaybackService instance = null;
     private static volatile JSONObject latestInfo = null;
+    private static volatile String playbackDebug = "not initialized";
+    public static String getPlaybackDebug() { return playbackDebug; }
 
     private static final String CHANNEL_ID = "spectra_playback";
     private static final int NOTIFICATION_ID = 1001;
@@ -135,6 +138,10 @@ public class PlaybackService extends Service {
                 @Override public void onSkipToPrevious() { dispatch("prev"); }
                 @Override public void onSeekTo(long pos) { dispatch("seek:" + pos); }
                 @Override public void onStop() { dispatch("pause"); }
+                @Override public void onCustomAction(String action, Bundle extras) {
+                    if ("com.offmusic.app.action.REPEAT".equals(action)) dispatch("repeat");
+                    else if ("com.offmusic.app.action.LIKE".equals(action)) dispatch("like");
+                }
                 @Override public boolean onMediaButtonEvent(Intent intent) {
                     // Явная обработка кнопок наушников: одно нажатие — play/pause (toggle),
                     // двойное/тройное обычно приходит как NEXT/PREVIOUS — их тоже ловим.
@@ -319,10 +326,33 @@ public class PlaybackService extends Service {
             long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                     | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                     | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_STOP;
-            mediaSession.setPlaybackState(new PlaybackState.Builder().setActions(actions)
+            PlaybackState standard = new PlaybackState.Builder().setActions(actions)
                     .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, safePos, playing ? 1f : 0f, SystemClock.elapsedRealtime())
-                    .build());
-        } catch (Exception ignored) { }
+                    .build();
+            // Always publish the working standard transport state first.
+            mediaSession.setPlaybackState(standard);
+            PlaybackState enhanced = null;
+            try {
+                String repeat = info != null ? info.optString("repeat", "off") : "off";
+                boolean favorite = info != null && info.optBoolean("favorite", false);
+                PlaybackState.Builder psb = new PlaybackState.Builder().setActions(actions)
+                        .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, safePos, playing ? 1f : 0f, SystemClock.elapsedRealtime());
+                psb.addCustomAction(new PlaybackState.CustomAction.Builder("com.offmusic.app.action.REPEAT", "one".equals(repeat) ? "Повтор: один" : "all".equals(repeat) ? "Повтор: все" : "Повтор: выкл", R.drawable.ic_media_repeat).build());
+                psb.addCustomAction(new PlaybackState.CustomAction.Builder("com.offmusic.app.action.LIKE", favorite ? "Убрать лайк" : "Нравится", R.drawable.ic_media_like).build());
+                enhanced = psb.build();
+                if (enhanced != null && enhanced.getCustomActions() != null && enhanced.getCustomActions().size() == 2) {
+                    mediaSession.setPlaybackState(enhanced);
+                    playbackDebug = "custom actions ON: " + enhanced.getActions() + ", count=" + enhanced.getCustomActions().size();
+                } else {
+                    playbackDebug = "custom actions NOT applied: builder returned no actions";
+                }
+            } catch (Throwable t) {
+                playbackDebug = "custom actions FAILED: " + t.getClass().getName() + ": " + t.getMessage();
+                try { mediaSession.setPlaybackState(standard); } catch (Throwable ignored) { }
+            }
+        } catch (Throwable t) {
+            playbackDebug = "standard state FAILED: " + t.getClass().getName() + ": " + t.getMessage();
+        }
         try {
             if (isRunning) {
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);

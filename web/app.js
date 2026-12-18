@@ -5959,6 +5959,7 @@ function buildErrorReport(comment) {
     files: { localTracks: Object.keys(A.local.tracks || {}).length, missing: iss.missing.length, badSize: iss.bad.length, unknownSize: iss.unknown.length, problemTitles: [...iss.missing, ...iss.bad].slice(0, 30).map((x) => (x.artist || '') + ' — ' + (x.title || '')) },
     player: { view: S.view, trackId: P.currentId || '', trackTitle: t ? t.title : '', trackArtist: t ? t.artist : '', playing: !audio.paused, currentTime: Number((audio.currentTime || 0).toFixed(1)), duration: Number((audio.duration || 0).toFixed(1)), error: audio.error ? { code: audio.error.code, message: audio.error.message || '' } : null },
     errorLog: (A.errorLog || []).slice(-50),
+    mediaDebug: (() => { try { return NATIVE && typeof NATIVE.playbackDebug === 'function' ? String(NATIVE.playbackDebug()) : ''; } catch (e) { return 'debug-error ' + (e && e.message ? e.message : e); } })(),
   };
 }
 function openErrorReportModal() {
