@@ -1385,3 +1385,11 @@ body.tv-mode #sidebar .brand-logo img { width: 44px; height: 44px; }
 
 body.tv-mode #modalRoot .modal { max-width: 1200px !important; width: min(92vw, 1200px); }
 body.tv-mode #modalRoot .modal svg { width: 100%; height: auto; display: block; }
+
+/* TV performance: cheap flat rendering, no blur/shadow/animation on low-power TV SoCs. */
+body.tv-mode *, body.tv-mode *::before, body.tv-mode *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; filter: none !important; }
+body.tv-mode #rainCanvas, body.tv-mode #stageEq { display: none !important; }
+body.tv-mode .panel, body.tv-mode .card, body.tv-mode .sync-card, body.tv-mode .side-pl, body.tv-mode #player, body.tv-mode .empty, body.tv-mode .mcol-hero, body.tv-mode .settings-grid .panel { box-shadow: none !important; }
+body.tv-mode #view { contain: layout paint; }
+body.tv-mode .track-row { contain: layout paint; }
+body.tv-mode .tv-more-wrap button, body.tv-mode .empty .empty-actions button { font-size: 16px; padding: 12px 20px; }

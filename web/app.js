@@ -598,6 +598,7 @@ function renderAll() {
 function setView(view, detail = null) {
   if (view === 'wave') { view = 'yandex'; detail = null; }
   if (S.view === view && S.detail === detail) return;
+  if (IS_TV && view !== S.view) S.tvLimit = 60;
   S.view = view; S.detail = detail;
   document.body.classList.toggle('stage-open', view === 'stage');
   if (view !== 'stage') { clearTimeout(stageIdleTimer); document.body.classList.remove('stage-idle'); }
@@ -1367,7 +1368,10 @@ function viewLibrary(favoritesOnly) {
   } else if (!list.length) {
     body = emptyState(favoritesOnly ? 'В избранном пусто' : 'Ничего не найдено', favoritesOnly ? 'Нажимайте на сердечко у трека, чтобы добавить его сюда.' : 'Попробуйте изменить запрос.');
   } else {
-    body = toolbarSort() + tracksTable(list);
+    const tvLimit = IS_TV ? Math.min(list.length, S.tvLimit || 60) : list.length;
+    const shownList = IS_TV ? list.slice(0, tvLimit) : list;
+    body = toolbarSort() + tracksTable(shownList);
+    if (IS_TV && shownList.length < list.length) body += `<div class="row tv-more-wrap" style="justify-content:center;align-items:center;margin:18px 0"><button class="ghost-btn" data-action="tv-show-more" type="button">Показать ещё ${Math.min(60, list.length - shownList.length)}</button><span class="muted" style="margin-left:12px">Показано ${shownList.length} из ${list.length}</span></div>`;
   }
   // ---- мобильные шапки в стиле Яндекс Музыки (на десктопе скрыты CSS) ----
   const favHero = favoritesOnly ? `<div class="mfav-hero">
@@ -6218,6 +6222,7 @@ async function handleAction(action, el, ev) {
     // --- игровая вкладка ---
     case 'scan-qr': openQrScanner(); break;
     case 'tv-pair-open': openTvPairModal(); break;
+    case 'tv-show-more': S.tvLimit = (S.tvLimit || 60) + 60; renderView(); break;
     case 'game-tab': { S.gameTab = el.dataset.tab === 'clocktower' ? 'clocktower' : 'bullet'; try { localStorage.setItem('om_game_tab', S.gameTab); } catch { /* ignore */ } S.ctActiveCat = ''; renderView(); break; }
     case 'bullet-primary': bulletPrimary(); break;
     case 'bullet-pause': bulletTogglePause(); break;
