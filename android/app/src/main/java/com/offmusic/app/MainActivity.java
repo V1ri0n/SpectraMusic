@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
     private volatile boolean cancelDownloads = false;
     private volatile HttpURLConnection currentConnection = null;
     private volatile DatagramSocket discoverySocket = null;
+    private volatile DatagramSocket tvPairSocket = null;
     private int safeTopCss = 0;
     private int safeBottomCss = 0;
     private volatile int systemNavColor = Color.BLACK;
@@ -703,6 +704,79 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface public String playbackDebug() { try { return PlaybackService.getPlaybackDebug(); } catch (Throwable t) { return "debug-error " + t; } }
+
+        @JavascriptInterface
+        public String getLanIp() {
+            try {
+                String fallback = "";
+                for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                    if (!ni.isUp() || ni.isLoopback()) continue;
+                    for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                        InetAddress a = ia.getAddress();
+                        if (!(a instanceof Inet4Address)) continue;
+                        String ip = a.getHostAddress();
+                        if (ip == null || ip.startsWith("127.") || ip.startsWith("169.254.")) continue;
+                        if (a.isSiteLocalAddress()) return ip;
+                        if (fallback.isEmpty()) fallback = ip;
+                    }
+                }
+                return fallback;
+            } catch (Throwable t) { return ""; }
+        }
+
+        @JavascriptInterface
+        public void stopTvPairing() {
+            DatagramSocket old = tvPairSocket; tvPairSocket = null;
+            if (old != null) { try { old.close(); } catch (Throwable ignored) { } }
+        }
+
+        /** TV side: listen on UDP 8762 for a phone that sends the PC connection URL after scanning TV's QR. */
+        @JavascriptInterface
+        public boolean startTvPairing() {
+            stopTvPairing();
+            try {
+                final DatagramSocket sock = new DatagramSocket(8762);
+                tvPairSocket = sock;
+                Thread th = new Thread(() -> {
+                    byte[] buf = new byte[8192];
+                    long deadline = System.currentTimeMillis() + 10 * 60 * 1000L;
+                    try {
+                        sock.setSoTimeout(1000);
+                        while (tvPairSocket == sock && System.currentTimeMillis() < deadline) {
+                            DatagramPacket packet = new DatagramPacket(buf, buf.length);
+                            try { sock.receive(packet); } catch (SocketTimeoutException te) { continue; }
+                            String raw = new String(packet.getData(), packet.getOffset(), packet.getLength(), StandardCharsets.UTF_8);
+                            JSONObject o = new JSONObject(raw);
+                            if (!"spectra-tv-connect".equals(o.optString("t"))) continue;
+                            String url = o.optString("url", "");
+                            String pin = o.optString("pin", "");
+                            if (!(url.startsWith("http://") || url.startsWith("https://"))) continue;
+                            JSONObject ev = new JSONObject(); ev.put("url", url); ev.put("pin", pin);
+                            emit("onTvPairing", ev.toString());
+                            break;
+                        }
+                    } catch (Throwable ignored) { }
+                    finally { try { sock.close(); } catch (Throwable ignored) { } if (tvPairSocket == sock) tvPairSocket = null; }
+                }, "spectra-tv-pair");
+                th.setDaemon(true); th.start();
+                return true;
+            } catch (Throwable t) { return false; }
+        }
+
+        /** Phone side: send the PC connection URL to the TV whose QR was scanned. */
+        @JavascriptInterface
+        public boolean sendTvPairing(String host, int port, String url, String pin) {
+            DatagramSocket s = null;
+            try {
+                if (host == null || host.trim().isEmpty() || url == null || !url.startsWith("http")) return false;
+                JSONObject o = new JSONObject(); o.put("t", "spectra-tv-connect"); o.put("url", url); o.put("pin", pin == null ? "" : pin);
+                byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
+                s = new DatagramSocket();
+                s.send(new DatagramPacket(b, b.length, InetAddress.getByName(host), port));
+                return true;
+            } catch (Throwable t) { return false; }
+            finally { if (s != null) { try { s.close(); } catch (Throwable ignored) { } } }
+        }
         @JavascriptInterface
         public void setSystemBarsTheme(final String color, final boolean lightBackground) {
             int parsed = Color.BLACK;

@@ -307,6 +307,7 @@ function closeModal() {
   }
   document.body.classList.remove('karaoke-on');
   $('#modalRoot').classList.remove('open'); $('#modalRoot').innerHTML = ''; S.modal = null;
+  try { if (IS_TV && NATIVE && typeof NATIVE.stopTvPairing === 'function') NATIVE.stopTvPairing(); } catch { /* ignore */ }
   if (IS_TV) setTimeout(tvEnsureFocus, 80);
 }
 
@@ -555,7 +556,7 @@ function renderNav() {
   items.push({ id: 'settings', label: 'Настройки', icon: 'settings' });
   if (IS_TV) { const keep = new Set(['tracks', 'playlists', 'favorites', 'sync', 'settings']); items.splice(0, items.length, ...items.filter((it) => keep.has(it.id))); }
   const activeParent = { artist: 'artists', album: 'albums', playlist: 'playlists', lyricsManager: 'settings', yartist: 'yandex', yalbum: 'yandex', yplaylist: 'yandex', ysimilar: 'yandex' }[S.view] ?? S.view;
-  $('#nav').innerHTML = items.map((it) => `<button class="nav-item ${activeParent === it.id ? 'active' : ''}" data-action="nav" data-view="${it.id}" type="button">${icon(it.icon, 19)}<span>${it.label}</span>${it.badge ? `<span class="nav-badge">${it.badge}</span>` : ''}</button>`).join('');
+  $('#nav').innerHTML = items.map((it) => `<button class="nav-item ${activeParent === it.id ? 'active' : ''}" data-action="nav" data-view="${it.id}" type="button" title="${esc(it.label)}" aria-label="${esc(it.label)}">${icon(it.icon, 19)}<span>${it.label}</span>${it.badge ? `<span class="nav-badge">${it.badge}</span>` : ''}</button>`).join('');
   // плейлисты в сайдбаре
   const pls = S.library.playlists || [];
   $('#sidePlaylists').innerHTML = pls.length
@@ -1975,7 +1976,7 @@ function viewSyncAndroid() {
     <div class="sync-card">
       <h2>${icon('wifi', 19)} Компьютер в сети</h2>
       <div class="field" style="margin-top:6px"><label>Адрес сервера</label><div class="row"><input class="input" id="serverUrlInput" placeholder="http://192.168.1.10:8740" value="${esc(A.serverUrl)}" autocomplete="off" spellcheck="false" inputmode="url"><button class="ghost-btn" data-action="discover" type="button" ${A.discovering ? 'disabled' : ''}>${A.discovering ? '<span class="spinner"></span>' : icon('wifi', 17)}Найти в сети</button></div>
-      <div class="hint">Включите Spectra Music на компьютере и убедитесь, что оба устройства в одной Wi-Fi сети. Адрес компьютера показан у него в разделе «Синхронизация».</div>${servers}<div class="row" style="margin-top:10px"><button class="ghost-btn small-btn" data-action="scan-qr" type="button">${icon('qr', 16)}Сканировать QR с компьютера</button></div></div>
+      <div class="hint">Включите Spectra Music на компьютере и убедитесь, что оба устройства в одной Wi-Fi сети. Адрес компьютера показан у него в разделе «Синхронизация».</div>${servers}<div class="row" style="margin-top:10px">${IS_TV ? `<button class="primary-btn small-btn" data-action="tv-pair-open" type="button">${icon('qr', 16)}Подключить с телефона по QR</button>` : `<button class="ghost-btn small-btn" data-action="scan-qr" type="button">${icon('qr', 16)}Сканировать QR (ПК или ТВ)</button>`}</div></div>
       <div class="field"><label>PIN синхронизации (если задан на компьютере)</label><input class="input" id="syncPinInput" placeholder="4–8 цифр" value="${esc(A.pin)}" inputmode="numeric" autocomplete="off"></div>
       <div class="row" style="margin-top:16px">
         ${sy.active ? `<button class="ghost-btn" data-action="stop-sync" type="button">${icon('x', 17)}Остановить</button>` : `<button class="primary-btn" data-action="start-sync" type="button">${icon('sync', 18)}Синхронизировать</button>`}
@@ -2129,6 +2130,7 @@ function parseSyncQr(text) {
   try {
     const j = JSON.parse(raw);
     if (j && j.t === 'spectra-sync' && typeof j.url === 'string' && /^https?:\/\//i.test(j.url)) return { url: j.url, pin: typeof j.pin === 'string' ? j.pin : '' };
+    if (j && j.t === 'spectra-tv-pair' && typeof j.ip === 'string' && Number(j.port)) return { tvPair: true, ip: j.ip, port: Math.round(Number(j.port)) };
   } catch { /* not json */ }
   if (/^https?:\/\//i.test(raw)) return { url: raw, pin: '' };
   return null;
@@ -2136,6 +2138,13 @@ function parseSyncQr(text) {
 function applySyncQr(text) {
   const p = parseSyncQr(text);
   if (!p) { toast('Это не QR-код синхронизации Spectra Music', 'error'); return false; }
+  if (p.tvPair) {
+    if (!IS_ANDROID || !NATIVE || typeof NATIVE.sendTvPairing !== 'function') { toast('Передать адрес на ТВ можно только с телефона Spectra Music', 'error'); return false; }
+    if (!S.android.serverUrl) { toast('Сначала подключи телефон к компьютеру в разделе «Синхронизация»', 'error'); return false; }
+    const sent = NATIVE.sendTvPairing(p.ip, p.port, S.android.serverUrl.replace(/\/+$/, ''), S.android.pin || '');
+    toast(sent ? 'Адрес отправлен телевизору — смотри экран ТВ' : 'Не удалось отправить адрес телевизору', sent ? 'ok' : 'error');
+    return sent;
+  }
   S.android.serverUrl = p.url.replace(/\/+$/, '');
   S.android.pin = /^\d{4,8}$/.test(p.pin) ? p.pin : '';
   try { localStorage.setItem('om_server', S.android.serverUrl); localStorage.setItem('om_pin', S.android.pin); } catch { /* ignore */ }
@@ -2145,6 +2154,20 @@ function applySyncQr(text) {
   refreshAndroidApkInfo();
   return true;
 }
+function openTvPairModal() {
+  if (!IS_TV || !NATIVE) return;
+  try {
+    const ip = String(NATIVE.getLanIp ? NATIVE.getLanIp() : '').trim();
+    if (!ip) { toast('Не удалось определить IP телевизора', 'error'); return; }
+    const port = 8762;
+    const started = !!(NATIVE.startTvPairing && NATIVE.startTvPairing());
+    if (!started) { toast('Не удалось включить приём на ТВ', 'error'); return; }
+    const payload = JSON.stringify({ t: 'spectra-tv-pair', ip, port });
+    S.modal = { type: 'tv-pair' };
+    openModal(`<h3>${icon('qr', 19)} Подключить с телефона</h3><div style="width:min(80vmin,900px);margin:12px auto;background:#fff;padding:12px;border-radius:18px">${qrSvgFor(payload)}</div><div class="hint" style="text-align:center">На телефоне: Spectra Music → Синхронизация → «Сканировать QR (ПК или ТВ)» — наведи камеру на этот код. Телефон должен быть уже подключён к компьютеру.</div><div class="hint" style="text-align:center">IP телевизора: <b>${esc(ip)}</b> · порт ${port}</div><div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Закрыть</button></div>`);
+  } catch (e) { toast('Ошибка QR: ' + (e && e.message ? e.message : e), 'error'); }
+}
+
 function waitCameraPermission() {
   if (!IS_ANDROID || !NATIVE) return Promise.resolve(false);
   try { if (NATIVE.hasCameraPermission && NATIVE.hasCameraPermission()) return Promise.resolve(true); } catch { /* ignore */ }
@@ -2161,7 +2184,7 @@ async function openQrScanner() {
   stopQrScanner();
   openModal(`<h3>Сканировать QR для синхронизации</h3>
     <div class="qr-scan-wrap"><video id="qrVideo" playsinline muted></video><div class="qr-scan-frame" aria-hidden="true"></div></div>
-    <div id="qrScanStatus" class="hint" style="margin-top:10px">Наведите камеру на QR-код с экрана компьютера (раздел «Синхронизация»).</div>
+    <div id="qrScanStatus" class="hint" style="margin-top:10px">Наведите камеру на QR-код с экрана компьютера или телевизора.</div>
     <div class="modal-actions"><button class="ghost-btn small-btn" data-action="modal-close" type="button">Закрыть</button></div>`);
   const statusEl = document.getElementById('qrScanStatus');
   const ok = await waitCameraPermission();
@@ -5711,6 +5734,19 @@ window.__omNative = {
     if (typeof S.cameraPermResolve === 'function') S.cameraPermResolve(!!(ev && ev.granted));
   },
   /** Команды с медиа-плашки Android / экрана блокировки: play, pause, next, prev, seek:<мс>. */
+  onTvPairing(json) {
+    let ev; try { ev = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
+    if (!ev || !ev.url) return;
+    S.android.serverUrl = String(ev.url).replace(/\/+$/, '');
+    S.android.pin = /^\d{4,8}$/.test(String(ev.pin || '')) ? String(ev.pin) : '';
+    try { localStorage.setItem('om_server', S.android.serverUrl); localStorage.setItem('om_pin', S.android.pin); } catch { /* ignore */ }
+    const si = document.getElementById('serverUrlInput'); if (si) si.value = S.android.serverUrl;
+    const pi = document.getElementById('syncPinInput'); if (pi) pi.value = S.android.pin;
+    closeModal();
+    toast('Телевизор подключён к компьютеру', 'ok');
+    refreshAndroidApkInfo();
+    startSync();
+  },
   onMediaCommand(cmd) {
     try {
       const c = typeof cmd === 'string' ? cmd : '';
@@ -6181,6 +6217,7 @@ async function handleAction(action, el, ev) {
   switch (action) {
     // --- игровая вкладка ---
     case 'scan-qr': openQrScanner(); break;
+    case 'tv-pair-open': openTvPairModal(); break;
     case 'game-tab': { S.gameTab = el.dataset.tab === 'clocktower' ? 'clocktower' : 'bullet'; try { localStorage.setItem('om_game_tab', S.gameTab); } catch { /* ignore */ } S.ctActiveCat = ''; renderView(); break; }
     case 'bullet-primary': bulletPrimary(); break;
     case 'bullet-pause': bulletTogglePause(); break;
@@ -6869,7 +6906,7 @@ function initAndroid() {
   window.addEventListener('online', () => { if (IS_ANDROID) scheduleWaveDownloads(700); });
   document.addEventListener('visibilitychange', () => { if (IS_ANDROID && !document.hidden) scheduleWaveDownloads(900); });
   refreshLyricsCacheInfo();
-  if (IS_TV) { document.body.classList.add('tv-mode'); document.documentElement.style.setProperty('--tv-zoom', '1'); }
+  if (IS_TV) { document.body.classList.add('tv-mode'); document.documentElement.style.setProperty('--tv-zoom', '0.5'); }
   window.addEventListener('error', (e) => { if (IS_ANDROID) logAndroidError('jserror', e.message || '', { source: e.filename || '', line: e.lineno || 0 }); });
   window.addEventListener('unhandledrejection', (e) => { if (IS_ANDROID) logAndroidError('jsreject', String(e.reason && e.reason.message ? e.reason.message : e.reason)); });
 S.view = IS_TV ? 'tracks' : 'home';
