@@ -553,6 +553,7 @@ function renderNav() {
   items.push({ id: 'stats', label: 'Статистика', icon: 'stats' });
   items.push({ id: 'sync', label: 'Синхронизация', icon: 'sync' });
   items.push({ id: 'settings', label: 'Настройки', icon: 'settings' });
+  if (IS_TV) { const keep = new Set(['tracks', 'playlists', 'favorites', 'sync', 'settings']); items.splice(0, items.length, ...items.filter((it) => keep.has(it.id))); }
   const activeParent = { artist: 'artists', album: 'albums', playlist: 'playlists', lyricsManager: 'settings', yartist: 'yandex', yalbum: 'yandex', yplaylist: 'yandex', ysimilar: 'yandex' }[S.view] ?? S.view;
   $('#nav').innerHTML = items.map((it) => `<button class="nav-item ${activeParent === it.id ? 'active' : ''}" data-action="nav" data-view="${it.id}" type="button">${icon(it.icon, 19)}<span>${it.label}</span>${it.badge ? `<span class="nav-badge">${it.badge}</span>` : ''}</button>`).join('');
   // плейлисты в сайдбаре
@@ -6868,7 +6869,7 @@ function initAndroid() {
   window.addEventListener('online', () => { if (IS_ANDROID) scheduleWaveDownloads(700); });
   document.addEventListener('visibilitychange', () => { if (IS_ANDROID && !document.hidden) scheduleWaveDownloads(900); });
   refreshLyricsCacheInfo();
-  if (IS_TV) { document.body.classList.add('tv-mode'); document.documentElement.style.setProperty('--tv-zoom', String(Math.min(2, Math.max(1.05, window.innerWidth / 1600)))); }
+  if (IS_TV) { document.body.classList.add('tv-mode'); document.documentElement.style.setProperty('--tv-zoom', '1'); }
   window.addEventListener('error', (e) => { if (IS_ANDROID) logAndroidError('jserror', e.message || '', { source: e.filename || '', line: e.lineno || 0 }); });
   window.addEventListener('unhandledrejection', (e) => { if (IS_ANDROID) logAndroidError('jsreject', String(e.reason && e.reason.message ? e.reason.message : e.reason)); });
 S.view = IS_TV ? 'tracks' : 'home';
@@ -6903,6 +6904,9 @@ function tvFocusables() {
   const sel = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   return Array.from(scope.querySelectorAll(sel)).filter((el) => {
     if (el.closest('.hidden, [aria-hidden="true"]')) return false;
+    if (el.matches('input[type="range"]')) return false;
+    if (el.closest('#topbar, #updateNotice, .brand, .side-section')) return false;
+    if (el.closest('#player') && !el.matches('#btnPrev, #btnPlay, #btnNext')) return false;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';

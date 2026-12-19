@@ -1319,9 +1319,45 @@ body.karaoke-on #view .stage > *:not(.stage-eq):not(.stage-vignette) { visibilit
 .stage-top-right { display: flex; align-items: center; gap: 8px; }
 
 /* ---------- Android TV (4K / big screen, D-pad) ---------- */
-body.tv-mode { zoom: var(--tv-zoom, 1.2); }
+body.tv-mode { zoom: 1; }
 body.tv-mode #sidebar { padding-top: 20px; }
 body.tv-mode :focus { outline: 3px solid var(--c-accent, #e7b900) !important; outline-offset: 3px; border-radius: 10px; }
 body.tv-mode .track-row:focus, body.tv-mode .card:focus, body.tv-mode .side-pl:focus, body.tv-mode .nav-item:focus { background: rgba(200, 172, 25, 0.16) !important; color: var(--c-ink, #fff); }
 body.tv-mode .mcol-pl:focus { background: rgba(200, 172, 25, 0.12) !important; }
 body.tv-mode button, body.tv-mode [data-action] { cursor: default; }
+
+/* ---------- TV: минималистичный интерфейс, как в ТВ-плеерах ---------- */
+body.tv-mode #topbar, body.tv-mode #updateNotice { display: none !important; }
+body.tv-mode .side-section { display: none !important; }
+body.tv-mode #main { grid-template-rows: minmax(0, 1fr) !important; }
+body.tv-mode #view { padding-top: 26px !important; }
+body.tv-mode .page-head { margin-bottom: 18px; }
+body.tv-mode .page-actions, body.tv-mode .toolbar, body.tv-mode .track-head { display: none !important; }
+body.tv-mode .page-head h1 { font-size: 34px; }
+body.tv-mode .track-row { grid-template-columns: minmax(0, 1fr) 72px !important; padding: 10px 16px; column-gap: 16px; }
+body.tv-mode .track-row .track-num, body.tv-mode .track-row .t-album, body.tv-mode .track-row .fav-btn, body.tv-mode .track-row .t-more { display: none !important; }
+body.tv-mode .track-row .t-title { font-size: 17px; }
+body.tv-mode .track-row .t-artist { font-size: 13px; }
+body.tv-mode .track-row .cover { width: 46px; height: 46px; }
+body.tv-mode .track-row:focus { background: rgba(200, 172, 25, 0.20) !important; }
+/* нижний плеер: только prev / play-pause / next, без перемотки, громкости, перетасовок и очереди */
+body.tv-mode #player { grid-template-columns: minmax(0, 1fr) auto !important; height: 78px; padding: 0 24px; gap: 18px; }
+body.tv-mode #player .player-fav, body.tv-mode #playerFav, body.tv-mode #btnShuffle, body.tv-mode #btnRepeat,
+body.tv-mode #btnMute, body.tv-mode #volume, body.tv-mode #btnQueue, body.tv-mode .player-right,
+body.tv-mode .player-seek { display: none !important; }
+body.tv-mode #player .player-cover, body.tv-mode #player .player-meta { pointer-events: none; }
+body.tv-mode #player .player-center { flex-direction: row; align-items: center; }
+body.tv-mode #player .player-controls { gap: 14px; }
+body.tv-mode #player .ctrl { width: 46px; height: 46px; }
+body.tv-mode #player .play-btn { width: 52px; height: 52px; }
+body.tv-mode #player .player-title { font-size: 16px; }
+body.tv-mode #player .player-artist { font-size: 13px; }
+/* боковое меню ТВ: только крупные пункты, без списка всех плейлистов */
+body.tv-mode #sidebar { width: 230px; padding: 22px 14px 16px; }
+body.tv-mode #sidebar .brand { pointer-events: none; }
+body.tv-mode #sidebar .nav-item { font-size: 17px; padding: 13px 14px; }
+body.tv-mode #nav .nav-item:not([data-view="tracks"]):not([data-view="playlists"]):not([data-view="favorites"]):not([data-view="sync"]):not([data-view="settings"]) { display: none !important; }
+body.tv-mode #sidebar .nav-item:focus { background: rgba(200, 172, 25, 0.18) !important; }
+body.tv-mode .empty .big { font-size: 22px; }
+body.tv-mode .empty .empty-actions .ghost-btn, body.tv-mode .empty .empty-actions .primary-btn { font-size: 16px; padding: 12px 18px; }
+body.tv-mode .settings-grid .panel { font-size: 14px; }
