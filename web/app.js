@@ -4986,7 +4986,8 @@ function pickBlobTarget(pos, k, aspect = 1) {
 function drawStageEq(now) {
   const { canvas, ctx } = stageEq;
   if (!canvas || !ctx) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W0 = canvas.clientWidth;
+  const dpr = IS_TV ? Math.min(1, 1280 / Math.max(1, W0)) : Math.min(2, window.devicePixelRatio || 1);
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (!W || !H) return;
   const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
@@ -5013,8 +5014,9 @@ function drawStageEq(now) {
 
   // совсем слабая фоновая дот-сетка
   ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
+  const dotStep = IS_TV ? 2 : 1;
+  for (let j = 0; j < rows; j += dotStep) {
+    for (let i = 0; i < cols; i += dotStep) {
       ctx.beginPath(); ctx.arc((i + 0.5) * colGap, (j + 0.5) * gap, 0.7, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -5022,7 +5024,7 @@ function drawStageEq(now) {
   // Цветные «шары»-эквалайзер: каждый шар привязан к полосе спектра и пульсирует
   // размером и яркостью от громкости своей полосы ( позиция почти статична, лишь лёгкое покачивание ).
   ctx.globalCompositeOperation = 'lighter';
-  const blobCount = 12;
+  const blobCount = IS_TV ? 8 : 12;
   if (!stageEq.blobLevels || stageEq.blobLevels.length !== blobCount) stageEq.blobLevels = new Float32Array(blobCount);
   const bLevels = stageEq.blobLevels;
   if (typeof stageEq.beatLevel !== 'number') stageEq.beatLevel = 0;
@@ -7038,8 +7040,8 @@ function setupTvNavigation() {
 
 if (IS_ANDROID) {
   window.__omBack = function () {
-    if (S.view === 'stage') { closeStage(); return true; }
     if ($('#modalRoot').classList.contains('open')) { closeModal(); return true; }
+    if (S.view === 'stage') { closeStage(); return true; }
     if ($('#queuePanel').classList.contains('open')) { $('#queuePanel').classList.remove('open'); updatePlayerUI(); return true; }
     if (document.body.classList.contains('sidebar-open')) { closeSidebar(); return true; }
     if (S.view !== (IS_TV ? 'tracks' : 'home')) { setView(IS_TV ? 'tracks' : 'home'); return true; }

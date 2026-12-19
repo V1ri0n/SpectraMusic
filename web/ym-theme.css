@@ -1388,7 +1388,7 @@ body.tv-mode #modalRoot .modal svg { width: 100%; height: auto; display: block; 
 
 /* TV performance: cheap flat rendering, no blur/shadow/animation on low-power TV SoCs. */
 body.tv-mode *, body.tv-mode *::before, body.tv-mode *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; filter: none !important; }
-body.tv-mode #rainCanvas, body.tv-mode #stageEq { display: none !important; }
+body.tv-mode #rainCanvas { display: none !important; }
 body.tv-mode .panel, body.tv-mode .card, body.tv-mode .sync-card, body.tv-mode .side-pl, body.tv-mode #player, body.tv-mode .empty, body.tv-mode .mcol-hero, body.tv-mode .settings-grid .panel { box-shadow: none !important; }
 body.tv-mode #view { contain: layout paint; }
 body.tv-mode .track-row { contain: layout paint; }
@@ -1423,3 +1423,15 @@ body.tv-mode .stage-subrow { display: flex !important; gap: 14px !important; mar
 body.tv-mode .stage-subrow > *:not([data-action="karaoke-open"]) { display: none !important; }
 body.tv-mode .stage-subrow [data-action="karaoke-open"] { display: inline-flex !important; align-items: center; gap: 8px; height: 48px; padding: 0 20px; font-size: 18px; }
 body.tv-mode #stageRepeat { display: inline-flex !important; }
+
+/* TV track list: twice the previous title/artist/cover size; zoom untouched. */
+body.tv-mode .track-row { padding: 20px 24px; grid-template-columns: minmax(0, 1fr) 132px !important; column-gap: 24px; min-height: 132px; }
+body.tv-mode .track-row .track-main { gap: 24px; }
+body.tv-mode .track-row .cover { width: 92px; height: 92px; border-radius: 14px; }
+body.tv-mode .track-row .t-title { font-size: 34px; line-height: 1.2; }
+body.tv-mode .track-row .t-artist { font-size: 26px; line-height: 1.25; }
+body.tv-mode .track-row .t-dur { font-size: 26px; }
+
+/* TV: lightweight balloon visualizer behind the fullscreen stage. */
+body.tv-mode #stageEq { display: block !important; opacity: 1 !important; }
+body.tv-mode .stage-eq { filter: none !important; }
