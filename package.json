@@ -1,8 +1,8 @@
 {
   "name": "spectra-music",
   "productName": "Spectra Music",
-  "version": "1.33.4",
-  "androidVersionCode": 99,
+  "version": "1.33.5",
+  "androidVersionCode": 100,
   "private": true,
   "description": "Spectra Music — личная музыкальная библиотека: YouTube, Яндекс Музыка, синхронизация с телефоном",
   "main": "desktop/main.cjs",

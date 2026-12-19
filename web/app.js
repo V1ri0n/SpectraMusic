@@ -6200,6 +6200,7 @@ async function startSync(opts = {}) {
     A.sync.active = false; A.sync.current = '';
     if (IS_ANDROID) scheduleWaveDownloads(1000);
     renderAll();
+    if (IS_TV) setTimeout(() => { try { refreshAndroidApkInfo(); } catch { /* ignore */ } }, 400);
   }
 }
 
@@ -6365,6 +6366,7 @@ async function handleAction(action, el, ev) {
       const list = visiblePlayableTracks();
       const t = trackById(id);
       if (!t) break;
+      if (IS_TV && P.currentId === id) { togglePlay(); break; }
       if (P.currentId === id && !audio.paused) { openStage(); }
       else if (P.currentId === id) { togglePlay(); }
       else { playContext(list.length ? list : S.library.tracks, id); }
@@ -6972,10 +6974,18 @@ function tvMoveFocus(dir) {
   if (!active || active === document.body || !list.includes(active)) { tvEnsureFocus(); return true; }
   const a = active.getBoundingClientRect(); const acx = a.left + a.width / 2; const acy = a.top + a.height / 2;
   const focusAndScroll = (el) => { if (!el) return; try { el.focus({ preventScroll: true }); } catch { el.focus(); } try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch { /* ignore */ } };
-  // From the sidebar, Right should enter the content area rather than hop between sidebar widgets.
+  // From the sidebar, Right should enter the track list (first track), not stay on sidebar widgets.
   if (dir === 'right' && active.closest && active.closest('#sidebar')) {
     const inView = list.filter((el) => el.closest('#view'));
+    const firstRow = inView.find((el) => el.matches('.track-row'));
+    if (firstRow) { focusAndScroll(firstRow); return true; }
     if (inView.length) { focusAndScroll(inView[0]); return true; }
+  }
+  // Rows fill the whole width; Right on a track row steps to the next track below.
+  if (dir === 'right' && active.matches && active.matches('.track-row')) {
+    const rows = list.filter((el) => el.matches('.track-row'));
+    const at = rows.indexOf(active);
+    if (at >= 0 && at + 1 < rows.length) { focusAndScroll(rows[at + 1]); return true; }
   }
   let best = null, bestScore = Infinity;
   for (const el of list) {
@@ -6997,13 +7007,15 @@ function setupTvNavigation() {
   window.addEventListener('keydown', (ev) => {
     const tag = (ev.target && ev.target.tagName) || '';
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+    const code = Number(ev.keyCode || ev.which || 0);
+    const dirByCode = code === 37 ? 'left' : code === 38 ? 'up' : code === 39 ? 'right' : code === 40 ? 'down' : '';
+    const dir = ev.key === 'ArrowLeft' ? 'left' : ev.key === 'ArrowRight' ? 'right' : ev.key === 'ArrowUp' ? 'up' : ev.key === 'ArrowDown' ? 'down' : dirByCode;
+    if (dir) {
       if (typing) return;
-      const dir = ev.key.slice(5).toLowerCase();
       if (tvMoveFocus(dir)) { ev.preventDefault(); ev.stopPropagation(); }
       return;
     }
-    if (ev.key === 'Enter' || ev.key === 'Select') {
+    if (ev.key === 'Enter' || ev.key === 'Select' || code === 13 || code === 23) {
       if (typing) return;
       const el = document.activeElement;
       if (el && el !== document.body && typeof el.click === 'function') { ev.preventDefault(); el.click(); }
