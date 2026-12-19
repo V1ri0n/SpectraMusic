@@ -6964,6 +6964,7 @@ function tvEnsureFocus() {
   const active = document.activeElement;
   if (active && active !== document.body && list.includes(active)) return;
   if (modalOpen) { const primary = modalRoot.querySelector('.primary-btn, button, input'); if (primary && list.includes(primary)) { primary.focus(); return; } }
+  if (S.view === 'stage') { const playBtn = document.getElementById('stagePlay'); if (playBtn && list.includes(playBtn)) { playBtn.focus({ preventScroll: true }); return; } }
   const navActive = document.querySelector('#nav .nav-item.active');
   if (!modalOpen && navActive && list.includes(navActive)) { navActive.focus({ preventScroll: true }); return; }
   const first = list.find((el) => el.closest('#view')) || list[0]; if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
@@ -6981,11 +6982,9 @@ function tvMoveFocus(dir) {
     if (firstRow) { focusAndScroll(firstRow); return true; }
     if (inView.length) { focusAndScroll(inView[0]); return true; }
   }
-  // Rows fill the whole width; Right on a track row steps to the next track below.
-  if (dir === 'right' && active.matches && active.matches('.track-row')) {
-    const rows = list.filter((el) => el.matches('.track-row'));
-    const at = rows.indexOf(active);
-    if (at >= 0 && at + 1 < rows.length) { focusAndScroll(rows[at + 1]); return true; }
+  // On a track page, Right opens the fullscreen player with the currently playing track.
+  if (dir === 'right' && S.view !== 'stage' && P.currentId && (active.closest('.track-row') || active.closest('#player'))) {
+    openStage(); return true;
   }
   let best = null, bestScore = Infinity;
   for (const el of list) {

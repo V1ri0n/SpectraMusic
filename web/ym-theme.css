@@ -1393,3 +1393,9 @@ body.tv-mode .panel, body.tv-mode .card, body.tv-mode .sync-card, body.tv-mode .
 body.tv-mode #view { contain: layout paint; }
 body.tv-mode .track-row { contain: layout paint; }
 body.tv-mode .tv-more-wrap button, body.tv-mode .empty .empty-actions button { font-size: 16px; padding: 12px 20px; }
+
+/* TV fullscreen player: only the track and prev/play/next; no seek or extra controls. */
+body.tv-mode .stage-seekrow, body.tv-mode .stage-subrow { display: none !important; }
+body.tv-mode #stageShuffle, body.tv-mode #stageRepeat { display: none !important; }
+body.tv-mode .stage-controls { gap: 18px; }
+body.tv-mode .stage-title { max-width: 70vw; }
