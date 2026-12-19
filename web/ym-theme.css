@@ -1435,3 +1435,22 @@ body.tv-mode .track-row .t-dur { font-size: 26px; }
 /* TV: lightweight balloon visualizer behind the fullscreen stage. */
 body.tv-mode #stageEq { display: block !important; opacity: 1 !important; }
 body.tv-mode .stage-eq { filter: none !important; }
+
+/* TV karaoke sheet: the half-scale modal was clamped to 1200px and occupied only a corner. Make it full-screen. */
+body.tv-mode #modalRoot .modal:has(.lyrics-sheet.karaoke-mode) { width: 200vw !important; height: 200vh !important; max-width: none !important; max-height: none !important; padding: 0 !important; border-radius: 0 !important; overflow: hidden !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode { width: 100% !important; height: 100% !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-head { padding: 16px 28px 8px !important; flex: none; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-kicker { font-size: 14px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-head-title { font-size: 26px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-head-artist { font-size: 18px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-close { width: 60px !important; height: 60px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-head-side { width: 60px !important; height: 60px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-body { padding: 28px 28px 30vh !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-lines { max-width: 1200px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-line { font-size: clamp(42px, 3.4vw, 62px) !important; line-height: 1.22 !important; padding: 14px 0 !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-line.active { font-size: clamp(50px, 4.1vw, 78px) !important; line-height: 1.16 !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .lyrics-plain .lyrics-line { font-size: clamp(36px, 3vw, 54px) !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .karaoke-bar { padding: 16px 28px !important; gap: 24px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .karaoke-ctrl { width: 64px !important; height: 64px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .karaoke-play { width: 84px !important; height: 84px !important; }
+body.tv-mode .lyrics-sheet.karaoke-mode .karaoke-minus-btn { height: 56px !important; padding: 0 22px !important; font-size: 20px !important; }
