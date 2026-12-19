@@ -1396,10 +1396,30 @@ body.tv-mode .tv-more-wrap button, body.tv-mode .empty .empty-actions button { f
 
 /* TV fullscreen player: only the track and prev/play/next; no seek or extra controls. */
 body.tv-mode .stage-seekrow, body.tv-mode .stage-subrow { display: none !important; }
-body.tv-mode #stageShuffle, body.tv-mode #stageRepeat { display: none !important; }
+body.tv-mode #stageShuffle { display: none !important; }
 body.tv-mode .stage-controls { gap: 18px; }
 body.tv-mode .stage-title { max-width: 70vw; }
 
 body.tv-mode .upd-section { display: none !important; }
 body.tv-mode .tv-update-card { border: 1px solid rgba(200,172,25,.55); }
 body.tv-mode .tv-update-card .upd-title { font-size: 18px; }
+
+/* TV fullscreen stage: fixed inset uses the unzoomed viewport, so double it to fill the real screen. */
+body.tv-mode .stage { position: fixed !important; inset: auto !important; left: 0 !important; top: 0 !important; width: 200vw !important; height: 200vh !important; }
+body.tv-mode.stage-open #app, body.tv-mode.stage-open #main, body.tv-mode.stage-open #view { width: 200vw !important; height: 200vh !important; }
+body.tv-mode .stage-cover.cover { width: min(56vh, 620px); height: min(56vh, 620px); border-radius: 28px; }
+body.tv-mode .stage-title { font-size: clamp(40px, 4.2vw, 64px); }
+body.tv-mode .stage-artist { font-size: clamp(20px, 2vw, 26px); }
+body.tv-mode .stage-center { gap: 22px; padding-top: 0; padding-bottom: 0; }
+body.tv-mode .stage-bottom { max-width: 1100px; padding-bottom: 28px; }
+body.tv-mode .stage-play { width: 88px; height: 88px; }
+body.tv-mode .stage-ctrl { width: 64px; height: 64px; }
+body.tv-mode .stage-top { padding: 20px 28px 0; }
+body.tv-mode .stage-back { height: 52px; font-size: 18px; padding: 0 22px 0 16px; }
+body.tv-mode .stage-ico { width: 52px; height: 52px; }
+
+/* TV fullscreen: keep only Repeat and Karaoke from the secondary row. */
+body.tv-mode .stage-subrow { display: flex !important; gap: 14px !important; margin-top: 4px !important; }
+body.tv-mode .stage-subrow > *:not([data-action="karaoke-open"]) { display: none !important; }
+body.tv-mode .stage-subrow [data-action="karaoke-open"] { display: inline-flex !important; align-items: center; gap: 8px; height: 48px; padding: 0 20px; font-size: 18px; }
+body.tv-mode #stageRepeat { display: inline-flex !important; }
