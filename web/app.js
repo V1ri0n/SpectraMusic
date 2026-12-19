@@ -1975,7 +1975,7 @@ function viewSyncAndroid() {
       <div class="row" style="margin-top:12px"><button class="primary-btn" data-action="android-update" type="button">${icon('download', 18)}Установить обновление</button></div>
     </div>`;
   }
-  return `<div class="page-head"><div class="ph-text"><div class="kicker">Телефон + компьютер</div><h1>Синхронизация</h1><div class="page-sub">Треки копируются с компьютера по Wi-Fi — потом слушайте офлайн</div></div></div>
+  return `${IS_TV ? `<div class="sync-card tv-update-card" style="margin-bottom:18px"><h2>${icon('download', 19)} Обновление приложения на ТВ</h2><div class="hint" style="margin-bottom:10px">Версия на ТВ: <b>${esc(myVer || String(myCode))}</b> (код ${myCode}).</div>${updBlock}</div>` : ''}<div class="page-head"><div class="ph-text"><div class="kicker">${IS_TV ? 'Телевизор + компьютер' : 'Телефон + компьютер'}</div><h1>Синхронизация</h1><div class="page-sub">Треки копируются с компьютера по Wi-Fi — потом слушайте офлайн</div></div></div>
   <div class="sync-hero" style="grid-template-columns:1fr">
     <div class="sync-card">
       <h2>${icon('wifi', 19)} Компьютер в сети</h2>

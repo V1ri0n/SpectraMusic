@@ -1399,3 +1399,7 @@ body.tv-mode .stage-seekrow, body.tv-mode .stage-subrow { display: none !importa
 body.tv-mode #stageShuffle, body.tv-mode #stageRepeat { display: none !important; }
 body.tv-mode .stage-controls { gap: 18px; }
 body.tv-mode .stage-title { max-width: 70vw; }
+
+body.tv-mode .upd-section { display: none !important; }
+body.tv-mode .tv-update-card { border: 1px solid rgba(200,172,25,.55); }
+body.tv-mode .tv-update-card .upd-title { font-size: 18px; }
