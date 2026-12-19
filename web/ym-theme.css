@@ -1317,3 +1317,11 @@ body.karaoke-on #view .stage > *:not(.stage-eq):not(.stage-vignette) { visibilit
 @media (max-width: 700px) { .autodl-row { flex-wrap: wrap; } .autodl-info { flex-basis: 100%; } }
 
 .stage-top-right { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Android TV (4K / big screen, D-pad) ---------- */
+body.tv-mode { zoom: var(--tv-zoom, 1.2); }
+body.tv-mode #sidebar { padding-top: 20px; }
+body.tv-mode :focus { outline: 3px solid var(--c-accent, #e7b900) !important; outline-offset: 3px; border-radius: 10px; }
+body.tv-mode .track-row:focus, body.tv-mode .card:focus, body.tv-mode .side-pl:focus, body.tv-mode .nav-item:focus { background: rgba(200, 172, 25, 0.16) !important; color: var(--c-ink, #fff); }
+body.tv-mode .mcol-pl:focus { background: rgba(200, 172, 25, 0.12) !important; }
+body.tv-mode button, body.tv-mode [data-action] { cursor: default; }

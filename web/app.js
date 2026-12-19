@@ -4,6 +4,7 @@
 // ============================================================ утилиты
 const NATIVE = (typeof window.AndroidHost !== 'undefined') ? window.AndroidHost : null;
 const IS_ANDROID = !!NATIVE;
+const IS_TV = IS_ANDROID && window.innerWidth >= 900;
 const UI_STYLE_KEY = 'om_style';
 const YANDEX_PHONE_TOKEN_KEY = 'om_yandex_token';
 const WAVE_DL_KEY = 'om_wave_liked_downloads';
@@ -293,6 +294,7 @@ function openModal(html) {
   root.innerHTML = `<div class="modal-backdrop" data-action="modal-close"></div><div class="modal" role="dialog" aria-modal="true">${html}</div>`;
   root.classList.add('open');
   setTimeout(() => { const inp = root.querySelector('input, textarea'); if (inp) { inp.focus(); inp.select?.(); } }, 30);
+  if (IS_TV) setTimeout(tvEnsureFocus, 80);
 }
 function closeModal() {
   stopQrScanner();
@@ -305,6 +307,7 @@ function closeModal() {
   }
   document.body.classList.remove('karaoke-on');
   $('#modalRoot').classList.remove('open'); $('#modalRoot').innerHTML = ''; S.modal = null;
+  if (IS_TV) setTimeout(tvEnsureFocus, 80);
 }
 
 // ============================================================ источник данных
@@ -537,15 +540,15 @@ function renderNav() {
   const items = [
     { id: 'tracks', label: 'Медиатека', icon: 'library', badge: count || '' },
   ];
-  if (!IS_ANDROID) items.push({ id: 'yandex', label: 'Яндекс и волна', icon: 'wave' });
+  if (!IS_ANDROID || IS_TV) items.push({ id: 'yandex', label: 'Яндекс и волна', icon: 'wave' });
   items.push(
     { id: 'favorites', label: 'Избранное', icon: 'heart' },
     { id: 'playlists', label: 'Плейлисты', icon: 'list' },
     { id: 'artists', label: 'Артисты', icon: 'users' },
     { id: 'albums', label: 'Альбомы', icon: 'disc' },
   );
-  if (!IS_ANDROID) items.push({ id: 'game', label: 'Игровая', icon: 'game' });
-  if (!IS_ANDROID) items.push({ id: 'downloads', label: 'Загрузки', icon: 'download', badge: (S.jobs.filter((j) => ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status)).length) || '' });
+  if (!IS_ANDROID || IS_TV) items.push({ id: 'game', label: 'Игровая', icon: 'game' });
+  if (!IS_ANDROID || IS_TV) items.push({ id: 'downloads', label: 'Загрузки', icon: 'download', badge: (S.jobs.filter((j) => ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status)).length) || '' });
   else items.push({ id: 'downloads', label: 'Скачать с YouTube', icon: 'download', badge: ((S.android.remoteJobs || []).filter((j) => ['queued', 'resolving', 'downloading', 'tagging'].includes(j.status)).length) || '' });
   items.push({ id: 'stats', label: 'Статистика', icon: 'stats' });
   items.push({ id: 'sync', label: 'Синхронизация', icon: 'sync' });
@@ -557,7 +560,7 @@ function renderNav() {
   $('#sidePlaylists').innerHTML = pls.length
     ? pls.map((p) => `<button class="side-pl ${S.view === 'playlist' && S.detail === p.id ? 'active' : ''}" data-action="go-playlist" data-id="${esc(p.id)}" type="button">${playlistIconHtml(p, 15)}<span>${esc(p.name)}</span></button>`).join('')
     : `<div class="side-empty">Пока пусто. Создайте плейлист — в него можно собирать треки из медиатеки.</div>`;
-  $('#brandSub').textContent = IS_ANDROID ? 'на телефоне' : (S.state?.deviceName || 'музыка на диске');
+  $('#brandSub').textContent = IS_TV ? 'на телевизоре' : (IS_ANDROID ? 'на телефоне' : (S.state?.deviceName || 'музыка на диске'));
 }
 
 function renderSideSync() {
@@ -601,6 +604,7 @@ function setView(view, detail = null) {
   renderNav(); renderSideSync(); renderTopbar();
   $('#view').scrollTop = 0;
   renderView();
+  if (IS_TV) setTimeout(tvEnsureFocus, 80);
   if (view === 'downloads') { if (IS_ANDROID) pollRemoteJobs(); else pollDownloads(); }
   if (view === 'stats') loadStats();
   if (view === 'sync' && IS_ANDROID) { updateSyncProgressUI(); refreshAndroidApkInfo(); }
@@ -1351,11 +1355,11 @@ function viewLibrary(favoritesOnly) {
   const list = sortTracks(base);
   const allCount = S.library.tracks.length;
   const totalDur = base.reduce((s, t) => s + (t.duration || 0), 0);
-  const head = `<div class="page-head"><div class="ph-text"><div class="kicker">${favoritesOnly ? 'Ваши любимые треки' : (IS_ANDROID ? 'На телефоне' : 'Ваша фонотека')}</div><h1>${favoritesOnly ? 'Избранное' : 'Вся музыка'}</h1><div class="page-sub">${base.length} ${plural(base.length, 'трек', 'трека', 'треков')} · ${fmtTotal(totalDur)}${S.query ? ' · найдено по запросу' : ''}</div></div>
+  const head = `<div class="page-head"><div class="ph-text"><div class="kicker">${favoritesOnly ? 'Ваши любимые треки' : (IS_ANDROID ? (IS_TV ? 'На телевизоре' : 'На телефоне') : 'Ваша фонотека')}</div><h1>${favoritesOnly ? 'Избранное' : 'Вся музыка'}</h1><div class="page-sub">${base.length} ${plural(base.length, 'трек', 'трека', 'треков')} · ${fmtTotal(totalDur)}${S.query ? ' · найдено по запросу' : ''}</div></div>
     <div class="page-actions">${!favoritesOnly ? `<button class="ghost-btn wave-link-btn" data-action="nav" data-view="wave" type="button" title="Персональная станция Яндекс Музыки">${icon('wave', 17)}Моя волна</button>` : ''}${list.length ? `<button class="round-play" data-action="play-visible" type="button" title="Слушать" aria-label="Слушать">${icon('play', 20)}</button><button class="ghost-btn" data-action="shuffle-visible" type="button">${icon('shuffle', 17)}Перемешать</button>` : ''}</div></div>`;
   let body;
   if (!allCount) {
-    body = emptyState(IS_ANDROID ? 'На телефоне пока нет музыки' : 'Библиотека пуста',
+    body = emptyState(IS_ANDROID ? (IS_TV ? 'На телевизоре пока нет музыки' : 'На телефоне пока нет музыки') : 'Библиотека пуста',
       IS_ANDROID ? 'Подключитесь к компьютеру в той же Wi-Fi сети и синхронизируйте треки.' : 'Добавьте папку с музыкой или скачайте треки с YouTube и Яндекс Музыки.',
       IS_ANDROID ? `<button class="primary-btn" data-action="nav" data-view="sync" type="button">${icon('sync', 18)}Синхронизировать</button>` : `<button class="primary-btn" data-action="nav" data-view="downloads" type="button">${icon('download', 18)}Скачать музыку</button><button class="ghost-btn" data-action="nav" data-view="settings" type="button">${icon('folder', 18)}Указать папку</button>`);
   } else if (!list.length) {
@@ -2730,7 +2734,7 @@ function viewSettingsDesktop() {
 function viewSettingsAndroid() {
   const A = S.android;
   const st = { version: '1.0.0' };
-  return `<div class="page-head"><div class="ph-text"><div class="kicker">Настройки</div><h1>Spectra Music на телефоне</h1><div class="page-sub">${S.library.tracks.length} ${plural(S.library.tracks.length, 'трек', 'трека', 'треков')} доступно офлайн</div></div></div>
+  return `<div class="page-head"><div class="ph-text"><div class="kicker">Настройки</div><h1>Spectra Music ${IS_TV ? 'на телевизоре' : 'на телефоне'}</h1><div class="page-sub">${S.library.tracks.length} ${plural(S.library.tracks.length, 'трек', 'трека', 'треков')} доступно офлайн</div></div></div>
   ${updatePanelHtml()}
   ${eqDebugPanelHtml()}
   <div class="settings-grid">
@@ -6864,9 +6868,10 @@ function initAndroid() {
   window.addEventListener('online', () => { if (IS_ANDROID) scheduleWaveDownloads(700); });
   document.addEventListener('visibilitychange', () => { if (IS_ANDROID && !document.hidden) scheduleWaveDownloads(900); });
   refreshLyricsCacheInfo();
+  if (IS_TV) { document.body.classList.add('tv-mode'); document.documentElement.style.setProperty('--tv-zoom', String(Math.min(2, Math.max(1.05, window.innerWidth / 1600)))); }
   window.addEventListener('error', (e) => { if (IS_ANDROID) logAndroidError('jserror', e.message || '', { source: e.filename || '', line: e.lineno || 0 }); });
   window.addEventListener('unhandledrejection', (e) => { if (IS_ANDROID) logAndroidError('jsreject', String(e.reason && e.reason.message ? e.reason.message : e.reason)); });
-S.view = 'home';
+S.view = IS_TV ? 'tracks' : 'home';
   updateAndroidSystemBars();
   renderAll();
   refreshGame().then(() => { if (S.view === 'home') renderMobileTabs(); });
@@ -6879,6 +6884,99 @@ S.view = 'home';
   } catch { /* ignore */ }
   setTimeout(() => checkForUpdates(false), 1200);
   if (S.rain.enabled) startRain();
+  if (IS_TV) { setupTvNavigation(); setTimeout(tvEnsureFocus, 350); }
+}
+
+// ============================================================ TV / D-pad navigation
+let tvNavReady = false;
+function tvFocusables() {
+  const modalRoot = document.getElementById('modalRoot');
+  let scope = document;
+  if (modalRoot && modalRoot.classList.contains('open')) scope = modalRoot;
+  else if (S.view === 'stage') scope = document.getElementById('stageRoot') || document.getElementById('view') || document;
+  // Make clickable cards/rows focusable for the remote; buttons/inputs are already focusable.
+  for (const el of scope.querySelectorAll('[data-action]')) {
+    if (el.classList.contains('modal-backdrop')) continue;
+    if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) continue;
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+  }
+  const sel = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(scope.querySelectorAll(sel)).filter((el) => {
+    if (el.closest('.hidden, [aria-hidden="true"]')) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
+  });
+}
+function tvEnsureFocus() {
+  if (!IS_TV) return;
+  const modalRoot = document.getElementById('modalRoot');
+  const modalOpen = !!(modalRoot && modalRoot.classList.contains('open'));
+  const list = tvFocusables(); if (!list.length) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && list.includes(active)) return;
+  if (modalOpen) { const primary = modalRoot.querySelector('.primary-btn, button, input'); if (primary && list.includes(primary)) { primary.focus(); return; } }
+  const navActive = document.querySelector('#nav .nav-item.active');
+  if (!modalOpen && navActive && list.includes(navActive)) { navActive.focus({ preventScroll: true }); return; }
+  const first = list.find((el) => el.closest('#view')) || list[0]; if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
+}
+function tvMoveFocus(dir) {
+  const list = tvFocusables(); if (!list.length) return false;
+  const active = document.activeElement;
+  if (!active || active === document.body || !list.includes(active)) { tvEnsureFocus(); return true; }
+  const a = active.getBoundingClientRect(); const acx = a.left + a.width / 2; const acy = a.top + a.height / 2;
+  const focusAndScroll = (el) => { if (!el) return; try { el.focus({ preventScroll: true }); } catch { el.focus(); } try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch { /* ignore */ } };
+  // From the sidebar, Right should enter the content area rather than hop between sidebar widgets.
+  if (dir === 'right' && active.closest && active.closest('#sidebar')) {
+    const inView = list.filter((el) => el.closest('#view'));
+    if (inView.length) { focusAndScroll(inView[0]); return true; }
+  }
+  let best = null, bestScore = Infinity;
+  for (const el of list) {
+    if (el === active || active.contains(el) || el.contains(active)) continue;
+    const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+    let primary, secondary;
+    if (dir === 'right') { if (r.left < a.right - 4) continue; primary = Math.max(0, r.left - a.right); secondary = (r.top < a.bottom - 4 && r.bottom > a.top + 4) ? 0 : Math.abs(cy - acy); }
+    else if (dir === 'left') { if (r.right > a.left + 4) continue; primary = Math.max(0, a.left - r.right); secondary = (r.top < a.bottom - 4 && r.bottom > a.top + 4) ? 0 : Math.abs(cy - acy); }
+    else if (dir === 'down') { if (r.top < a.bottom - 4) continue; primary = Math.max(0, r.top - a.bottom); secondary = (r.left < a.right - 4 && r.right > a.left + 4) ? 0 : Math.abs(cx - acx); }
+    else { if (r.bottom > a.top + 4) continue; primary = Math.max(0, a.top - r.bottom); secondary = (r.left < a.right - 4 && r.right > a.left + 4) ? 0 : Math.abs(cx - acx); }
+    const score = primary + secondary * 0.75;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { focusAndScroll(best); return true; }
+  return true;
+}
+function setupTvNavigation() {
+  if (tvNavReady || !IS_TV) return; tvNavReady = true;
+  window.addEventListener('keydown', (ev) => {
+    const tag = (ev.target && ev.target.tagName) || '';
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      if (typing) return;
+      const dir = ev.key.slice(5).toLowerCase();
+      if (tvMoveFocus(dir)) { ev.preventDefault(); ev.stopPropagation(); }
+      return;
+    }
+    if (ev.key === 'Enter' || ev.key === 'Select') {
+      if (typing) return;
+      const el = document.activeElement;
+      if (el && el !== document.body && typeof el.click === 'function') { ev.preventDefault(); el.click(); }
+      return;
+    }
+    if (ev.key === 'Escape') {
+      if (typing) { try { ev.target.blur(); } catch { /* ignore */ } ev.preventDefault(); tvEnsureFocus(); return; }
+      if (typeof window.__omBack === 'function') { window.__omBack(); ev.preventDefault(); }
+    }
+  }, true);
+  // Focus should survive re-renders of views/modals.
+  const mo = new MutationObserver(() => { clearTimeout(setupTvNavigation._t); setupTvNavigation._t = setTimeout(tvEnsureFocus, 120); });
+  const view = document.getElementById('view'), modal = document.getElementById('modalRoot');
+  if (view) mo.observe(view, { childList: true, subtree: false });
+  if (modal) mo.observe(modal, { childList: true, subtree: false });
+  // If the WebView loses its key focus or a re-render detaches the active node, restore a visible control.
+  window.addEventListener('focus', () => setTimeout(tvEnsureFocus, 60));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tvEnsureFocus, 120); });
+  setInterval(() => { if (!document.hidden) tvEnsureFocus(); }, 800);
 }
 
 if (IS_ANDROID) {
@@ -6887,7 +6985,7 @@ if (IS_ANDROID) {
     if ($('#modalRoot').classList.contains('open')) { closeModal(); return true; }
     if ($('#queuePanel').classList.contains('open')) { $('#queuePanel').classList.remove('open'); updatePlayerUI(); return true; }
     if (document.body.classList.contains('sidebar-open')) { closeSidebar(); return true; }
-    if (S.view !== 'home') { setView('home'); return true; }
+    if (S.view !== (IS_TV ? 'tracks' : 'home')) { setView(IS_TV ? 'tracks' : 'home'); return true; }
     return false;
   };
   initAndroid();
