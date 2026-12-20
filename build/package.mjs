@@ -11,6 +11,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 
 const ignore = [
   /^\/_test($|\/)/,
+  /^\/release-assets($|\/)/,
   /^\/_research($|\/)/,
   /^\/archive($|\/)/,
   /^\/dist($|\/)/,

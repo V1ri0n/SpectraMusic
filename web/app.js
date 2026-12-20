@@ -3519,7 +3519,7 @@ function loadCurrent(autoPlay = true) {
   const nextId = P.queue[P.index] || null;
   const t = nextId ? trackById(nextId) : null;
   const prevId = P.currentId;
-  if (IS_ANDROID && S.android && prevId !== nextId) { S.android.blobTried = null; S.android.repairTried = null; }
+  if (IS_ANDROID && S.android && prevId !== nextId) { S.android.blobTried = null; S.android.repairTried = null; androidLastGood = { id: '', src: '', time: 0 }; }
   if (prevId && prevId !== nextId) {
     const prevT = trackById(prevId);
     if (prevT && prevT.wave) {
@@ -5850,9 +5850,19 @@ function updateSyncProgressUI() {
 /** Автолечение: трек не читается/не найден — перекачиваем его с компьютера и пробуем снова. */
 let repairInFlight = null;
 let androidBlobUrl = null, androidBlobFor = null, androidBlobInFlight = null;
+let androidLastGood = { id: '', src: '', time: 0 };
 function revokeAndroidBlob() {
   if (androidBlobUrl) { try { URL.revokeObjectURL(androidBlobUrl); } catch { /* ignore */ } }
   androidBlobUrl = null; androidBlobFor = null;
+}
+/** Keep the last real playback second, independent of audio.currentTime (an error event may reset it to 0). */
+function rememberAndroidPosition() {
+  if (!IS_ANDROID) return;
+  const id = currentAudioTrackId() || P.currentId; if (!id) return;
+  if (!audio.getAttribute('src') || audio.error) return;
+  const tm = Number(audio.currentTime) || 0; if (!(tm > 0.05)) return;
+  const src = audio.dataset.src || ''; if (!src) return;
+  androidLastGood = { id, src, time: tm };
 }
 /** Запасной путь для WebView: читаем локальный файл целиком через fetch и играем из Blob.
  *  Обходит ошибки media-пайплайна с локальным источником (moov в конце MP4 / Range). */
@@ -5860,8 +5870,11 @@ async function androidBlobFallback(id) {
   if (!IS_ANDROID || !id || androidBlobInFlight === id) return;
   const t = trackById(id) || ((S.android.manifest && S.android.manifest.tracks) || []).find((x) => x.id === id);
   if (!t) return;
-  // Capture the current position BEFORE awaiting the network read: the failed <audio> element may reset currentTime to 0.
-  const startAt = (audio.dataset.src === trackSrc(t) && audio.getAttribute('src')) ? Math.max(0, Number(audio.currentTime) || 0) : 0;
+  // Capture the last good position BEFORE awaiting the network read: the failed <audio> element may already have reset currentTime to 0.
+  const fallbackSrc = trackSrc(t);
+  const sameSrcAtError = audio.dataset.src === fallbackSrc && !!audio.getAttribute('src');
+  const lastGood = (androidLastGood.id === id && (!androidLastGood.src || androidLastGood.src === fallbackSrc)) ? Math.max(0, androidLastGood.time) : 0;
+  const startAt = sameSrcAtError ? Math.max(Number(audio.currentTime) || 0, lastGood) : 0;
   androidBlobInFlight = id;
   try {
     const r = await fetch(trackSrc(t), { cache: 'no-store' });
@@ -5881,15 +5894,20 @@ async function androidBlobFallback(id) {
     androidBlobFor = id;
     audio.dataset.src = trackSrc(t);
     const applyBlob = () => {
+      if (currentAudioTrackId() !== id) return;
       try {
         if (resumeAt > 0) {
           const dur = Number(audio.duration);
           audio.currentTime = Number.isFinite(dur) && dur > 0 ? Math.min(resumeAt, Math.max(0, dur - 0.15)) : resumeAt;
         }
       } catch { /* ignore */ }
+      androidLastGood = { id, src: fallbackSrc, time: resumeAt };
       if (resumePlay) audio.play().catch(() => { /* ошибка придёт в error */ });
     };
-    if (audio.readyState >= 1) applyBlob(); else audio.addEventListener('loadedmetadata', applyBlob, { once: true });
+    // IMPORTANT: never seek on the failed source before load(). Apply the saved position
+    // only after the new Blob source has metadata; otherwise load() resets it back to 0.
+    audio.addEventListener('loadedmetadata', applyBlob, { once: true });
+    audio.dataset.src = trackSrc(t);
     audio.src = androidBlobUrl;
     audio.load();
     logAndroidError('blob', 'играем через blob (' + buf.byteLength + ' байт)', { trackId: id, title: t.title });
@@ -5914,6 +5932,7 @@ async function repairAndroidTrack(id) {
   const t = (A.manifest.tracks || []).find((x) => x.id === id);
   if (!t) return;
   A.repairTried = id; repairInFlight = id;
+  const repairResumeAt = (androidLastGood.id === id) ? Math.max(0, androidLastGood.time) : 0;
   toast('Файл не найден на телефоне — перекачиваем «' + t.title + '» с компьютера…');
   try {
     const base = A.serverUrl.replace(/\/+$/, '');
@@ -5925,7 +5944,15 @@ async function repairAndroidTrack(id) {
     rebuildAndroidLibrary();
     toast('Файл перекачан — включаем', 'ok');
     repairInFlight = null;
-    if (currentAudioTrackId() === id) { revokeAndroidBlob(); audio.dataset.src = ''; S.android.blobTried = null; loadCurrent(true); }
+    if (currentAudioTrackId() === id) {
+      revokeAndroidBlob(); audio.dataset.src = ''; S.android.blobTried = null;
+      if (repairResumeAt > 0.05) audio.addEventListener('loadedmetadata', () => {
+        if (currentAudioTrackId() !== id) return;
+        try { const dur = Number(audio.duration); audio.currentTime = Number.isFinite(dur) && dur > 0 ? Math.min(repairResumeAt, Math.max(0, dur - 0.15)) : repairResumeAt; } catch { /* ignore */ }
+        audio.play().catch(() => {});
+      }, { once: true });
+      loadCurrent(true);
+    }
   } catch (e) {
     repairInFlight = null;
     logAndroidError('repair', (e && e.message ? e.message : e), { trackId: id, title: t.title });
@@ -6778,7 +6805,10 @@ function bindEvents() {
 
   audio.addEventListener('play', () => { P.playing = true; if (P.currentId && listenState.id !== P.currentId) listenSwitch(P.currentId); listenState.lastTick = Date.now(); updatePlayerUI(); highlightPlayingRows(); renderQueue(); updateAndroidPlaybackService(); waveOnAudioPlay(); resumeRainPlayback(); });
   audio.addEventListener('pause', () => { P.playing = false; listenFlush(); updatePlayerUI(); highlightPlayingRows(); renderQueue(); updateAndroidPlaybackService(); pauseRainPlayback(); });
+  audio.addEventListener('timeupdate', rememberAndroidPosition);
   audio.addEventListener('timeupdate', updateSeekUI);
+  audio.addEventListener('seeked', rememberAndroidPosition);
+  audio.addEventListener('pause', rememberAndroidPosition);
   audio.addEventListener('durationchange', updateSeekUI);
   audio.addEventListener('loadedmetadata', updateSeekUI);
   audio.addEventListener('loadedmetadata', applyTrimStartBoundary);
